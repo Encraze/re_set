@@ -1,0 +1,12 @@
+{
+  "realm": "portal",
+  "displayName": "re-set portal",
+  "enabled": true,
+  "sslRequired": "external",
+  "smtpServer": {
+    "host": "${KC_SMTP_HOST}",
+    "port": "${KC_SMTP_PORT}",
+    "from": "${KC_SMTP_FROM}",
+    "starttls": "${KC_SMTP_STARTTLS}"
+  }
+}

@@ -1,0 +1,25 @@
+# The developer machine's and CI's additions to compose.yaml: the database published for the
+# migration tool, and a local stand-in for the mail relay. Production runs compose.yaml alone.
+services:
+  db:
+    ports:
+      - "${PORTAL_DATABASE_PORT:-5432}:5432"
+
+  keycloak:
+    environment:
+      KC_SMTP_HOST: mailpit
+      KC_SMTP_PORT: "1025"
+      KC_SMTP_STARTTLS: "false"
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    ports:
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

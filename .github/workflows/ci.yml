@@ -1,0 +1,65 @@
+# Checks every push and pull request: lint, types, unit tests with coverage, the smoke test,
+# the migrations and the functional tests. It deploys nothing, and a red check blocks the merge.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          uv sync --frozen
+          npm --prefix web ci
+
+      - name: Lint and type-check
+        run: uv run ruff check . && uv run ruff format --check . && uv run mypy src && npm --prefix web run lint && npm --prefix web run type-check
+
+      - name: Unit tests with coverage
+        run: uv run pytest tests/unit --cov=portal --cov-report=term --cov-report=xml:coverage.xml && npm --prefix web run test:coverage
+
+      - name: Smoke test
+        run: bash scripts/smoke.sh
+
+      - name: Migrations apply and revert
+        run: bash scripts/migrate.sh upgrade head && bash scripts/migrate.sh downgrade -1
+
+      - name: Install Chromium for Playwright
+        run: uv run playwright install --with-deps chromium
+
+      - name: Functional tests
+        run: bash scripts/functional.sh
+
+      - name: Keep test results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-results
+          path: |
+            coverage.xml
+            web/coverage/coverage-summary.json
+            test-results/
+          if-no-files-found: ignore

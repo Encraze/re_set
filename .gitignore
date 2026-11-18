@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Web client
+web/node_modules/
+web/dist/
+web/coverage/
+
+# Generated
+openapi.json
+test-results/
+
+# Local secrets, written by scripts/local-secrets.sh
+.secrets/
+
+# IDE
+.idea/
