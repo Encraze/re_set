@@ -39,6 +39,11 @@ Run from the repository root. The shell scripts run under bash or sh.
 | Web client in dev mode | `npm --prefix web run dev`, which proxies `/api` to the stack on port 80 |
 | Regenerate API types | `uv run python -c "import json; from portal.main import app; print(json.dumps(app.openapi()))" > openapi.json && npm --prefix web run gen:api` |
 
+The Makefile wraps these: `make dev`, `make test`, `make lint`, `make smoke`, `make migrate`,
+and `make functional AC="AC_0001_1"`. CI (`.github/workflows/ci.yml`) runs lint, unit tests,
+smoke, migrations and functional tests on every push and pull request; a red check blocks the
+merge, so run `make lint test` before pushing.
+
 Unit line coverage below 80% fails the unit command on either side. The smoke and functional
 scripts run under `COMPOSE_PROJECT_NAME` when it is set, and under their own project names
 otherwise, so they never touch a stack started with plain `docker compose up`.
@@ -65,12 +70,22 @@ deploy/              the reverse proxy's image and Caddyfile, Keycloak's realm, 
 scripts/             local-secrets.sh, smoke.sh, migrate.sh, functional.sh
 ```
 
+## Architecture
+
+@ARCHITECTURE.md
+
+Dependency rule, enforced by review: a module reaches another module only through its public
+interface, and only a module earlier in the order Accounts, Projects, Participation. Funding,
+Discussion and Moderation do not reach each other. The API block reaches the modules, never the
+reverse. Each module's README names its public interface.
+
+No module has a public interface yet. Each module's README says the first spec that changes it
+defines one, so take a module's interface from its spec, not from the code.
+
 ## Conventions
 
 - **Modules own their data.** Each domain module keeps its tables in a PostgreSQL schema named
-  for it and is reached by other modules only through its public interface, passing ids and plain
-  data. A module uses only modules earlier in the order Accounts, Projects, Participation; Funding,
-  Discussion and Moderation use none of each other.
+  for it.
 - **The API block decides nothing.** Routes bind each request to a model that lists the fields
   it accepts, call a module's interface and answer JSON. Business rules live in the modules, which
   raise typed business errors and never an HTTP status; one handler maps every error to an

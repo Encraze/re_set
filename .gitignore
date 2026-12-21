@@ -23,3 +23,7 @@ test-results/
 
 # IDE
 .idea/
+
+# Personal Claude Code settings, never shared
+CLAUDE.local.md
+.claude/settings.local.json
