@@ -71,34 +71,51 @@ target_surfaces: []
 
 ## 3. Context and scope
 
-<!-- 🎯 Навіщо: малює КОРДОН СИСТЕМИ — хто з нею говорить ззовні, де закінчується зона довіри. -->
-<!--           Без §3 §5 і §8 (авторизація) розпливаються — неясно, що «всередині», а що «зовні». -->
-<!-- 📋 Що писати: 2-3 речення бізнес-контексту + таблиця зовнішніх систем + Mermaid C4Context. -->
-<!-- 📌 Приклад: «зовнішні — нема (свідома відмова від third-party у v1)» — це теж рішення.   -->
-<!-- Кордон довіри (trust boundary) — лінія, за якою ти не довіряєш даним без перевірки.       -->
+<!-- brownfield: the code is a skeleton (empty modules, health routes, one home screen), read directly together with the tree; docs/architecture-map.md does not exist -->
 
-<Business context in 2-3 sentences. What the system does for whom.>
+Members judge a project by whether anyone is ready to back it with money, and idea owners learn whom to talk to about a deal. The portal records the intention and nothing more: the deal and the money stay outside it.
 
 **External systems (in / out):**
 
 | Actor or system | Type | Interaction |
 |---|---|---|
-| <e.g. IC> | Person | Creates goals, adds checkpoints |
-| <e.g. notification-service> | System (internal) | Receives cron registration |
-| <e.g. Identity Provider> | System (external) | Provides JWT tokens |
+| Visitor | Person | opens a project page and sees no figures, only the line that members can see them |
+| Member | Person | reads the pledged total, funding ask, funding coverage and last-changed date |
+| Verified investor | Person | makes, changes and takes back a pledge, and sees their own |
+| Idea owner | Person | reads the list of pledges on their project |
+| Administrator | Person | removes an investor's verification |
+| Identity provider (Keycloak) | System (external to the application) | signs members in; this feature does not change it |
+
+The feature adds no external system. The trust boundary is the one between the browser and the portal: the client hides what a person may not do, and the server decides.
 
 **C4 Context (L1):**
 
 ```mermaid
 C4Context
-    title <system> — System Context
+    title Investor pledges - System Context
 
-    Person(user, "<User>", "<role + intent>")
-    System(system, "<Our System>", "<one-sentence description>")
-    System_Ext(ext, "<External system>", "<one-sentence description>")
+    Person(visitor, "Visitor", "Browses without signing in")
+    Person(member, "Member", "Judges a project by its backing")
+    Person(investor, "Verified investor", "States what they are ready to invest")
+    System(portal, "re-set portal", "Records pledges and shows funding figures by role, moves no money")
+    Person(owner, "Idea owner", "Looks for backers to talk to")
+    System_Ext(idp, "Identity provider", "Keycloak, signs members in")
+    Person(admin, "Administrator", "Removes an investor's verification")
 
-    Rel(user, system, "<interaction>", "<protocol>")
-    Rel(system, ext, "<interaction>", "<protocol>")
+    Rel(visitor, portal, "Opens a project page", "HTTPS")
+    Rel(member, portal, "Reads funding figures", "HTTPS")
+    Rel(investor, portal, "Pledges", "HTTPS")
+    Rel(owner, portal, "Reads the pledge list", "HTTPS")
+    Rel(admin, portal, "Removes a verification", "HTTPS")
+    Rel(portal, idp, "Checks the sign-in", "OpenID Connect")
+
+    UpdateRelStyle(visitor, portal, $offsetX="-60", $offsetY="-20")
+    UpdateRelStyle(member, portal, $offsetX="10", $offsetY="-10")
+    UpdateRelStyle(investor, portal, $offsetX="-25", $offsetY="-25")
+    UpdateRelStyle(owner, portal, $offsetX="-70", $offsetY="-20")
+    UpdateRelStyle(admin, portal, $offsetX="-60", $offsetY="60")
+    UpdateRelStyle(portal, idp, $offsetX="10", $offsetY="0")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
 
 ## 4. Solution strategy
