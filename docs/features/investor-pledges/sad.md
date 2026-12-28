@@ -343,24 +343,19 @@ The figures come in a request of their own, separate from the project's content,
 
 ## 7. Deployment view
 
-<!-- 🎯 Навіщо: ТОПОЛОГІЯ, яку DevOps має знати без читання Helm-чартів — скільки реплік,  -->
-<!--           де живе фоновий обробник, ПРИ ЯКИХ ЧИСЛАХ масштабуємось.                     -->
-<!-- 📋 Що писати: 2-3 речення про топологію + метрики + алерти + конкретні числа-пороги.   -->
-<!-- 📌 Приклад: «500 IC → партиціонування за кварталом» (не «при зростанні подумаємо»).    -->
-<!-- 🎯 Можна N/A для XS/S функцій, що переюзають існуюче розгортання без змін.            -->
+The feature runs in the existing application container on the one production host and adds no container, port or secret. The release applies one additive migration, the schema `funding`, before the new application container takes traffic.
 
-<Topology in 2-3 sentences. Where it runs (k8s / VM / serverless), replicas, scaling thresholds.>
+One scheduled task is new. Once a day the host's scheduler starts the **daily check**, a command in the application's image. It compares each project's pledged total with the total derived from the change journal, and lists standing pledges whose investor is no longer verified or no longer an investor on the project. It prints counts and ids, never amounts, and exits with an error when it finds anything. The host itself is not built yet (GAP-0002 in the tree), so the schedule belongs to that work.
 
 **Monitoring:**
-- <Metrics — e.g. Prometheus `<metric_name>`>
-- <Alerts — e.g. "outbox lag > 10 min → page on-call">
-- <Tracing — e.g. OpenTelemetry HTTP spans>
+- Request duration by route, from the request log line that every request already leaves.
+- Serializable transactions that ran again, and those that gave up, one log line each without amounts.
+- Result of the daily check, one log line. Nobody is paged: the tree has no alerting, so an administrator has to read the log.
+- An external probe of `/api/health` once a minute, for the availability target. It does not exist yet.
 
 **Scaling thresholds:**
-- <e.g. 500 IC × 5 goals × 26 checkpoints/Q = 65k rows/year — comfortable in one table>
-- <e.g. partitioning by quarter at >500k rows/year>
-
-<!-- For XS/S that doesn't change deployment: <!-- N/A: feature reuses existing deployment unit -->. -->
+- With about 100 members, a project holds at most about 100 standing pledges, and summing them through an index is cheap.
+- Revisit ADR 0003 when reading the figures passes 300 ms at p95, or when totals have to appear in the list of projects.
 
 ## 8. Crosscutting concepts
 
