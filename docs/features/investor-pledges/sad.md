@@ -220,35 +220,126 @@ Accounts, Projects and Participation also read and write their own schemas; the 
 
 ## 6. Runtime view
 
-<!-- 🎯 Навіщо: ПОТІК У RUNTIME для 1-2 критичних сценаріїв. Хто з ким коли і у якому     -->
-<!--           порядку говорить. Без §6 §5 — лише купа коробок без життя.                  -->
-<!-- 📋 Що писати: Mermaid sequenceDiagram. Учасники — імена з §5 (не вигадуй нові!).      -->
-<!--           Повідомлення семантичні («складає чорновик»), БЕЗ HTTP-методів/шляхів —     -->
-<!--           ендпоінт-рівневі sequence-діаграми зʼявляться у stage 06 (api-forge).        -->
-<!-- ⏳ RESERVED FOR SEQUENCES: architecture-design сіє лише primary flow(s) тут.          -->
-<!--           complete-sequence-diagrams (stage 06) ДОПОВНЮЄ §6 кожним критичним flow /    -->
-<!--           кожним §5 AC — без обмеження. Не намагайся покрити все тут.                  -->
-<!-- 📌 Приклад: «methodist → web-app: складає чорновик → web-app → content-api: зберегти». -->
+These three flows seed the section. The stage `complete-sequence-diagrams` adds the rest, one for every acceptance criterion.
 
-**Critical flow 1: <flow name>**
+**Critical flow 1: an investor makes a pledge** (AC-01, AC-03, AC-15, AC-16, AC-21, AC-22, AC-23)
 
 ```mermaid
 sequenceDiagram
-    actor User
-    participant API
-    participant Service
-    participant DB
-    User->>API: <request>
-    API->>Service: <call>
-    Service->>DB: <write tx>
-    DB-->>Service: ok
-    Service-->>API: result
-    API-->>User: 201
+    actor Investor as Verified investor
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant Accounts
+    participant Projects
+    participant Participation
+    participant DB as PostgreSQL
+
+    Investor->>Web: enters an amount and confirms
+    Web->>API: make a pledge on this project
+    API->>API: check session, origin and the shape of the amount
+    API->>Funding: make a pledge for this member
+    Funding->>DB: open a serializable transaction
+    Funding->>Accounts: verification state of this member
+    Accounts-->>Funding: approved, pending or none
+    Funding->>Projects: stage, ask and currency
+    Projects-->>Funding: stage, ask and currency
+    Funding->>Participation: role on this project
+    Participation-->>Funding: investor, another role or none
+    Funding->>DB: standing pledge and changes in the last minute
+    DB-->>Funding: found rows
+    alt a condition is missing
+        Funding-->>API: refused, with every missing condition
+        API-->>Web: problem response naming all of them
+    else a standing pledge exists
+        Funding-->>API: refused, one pledge per project
+        API-->>Web: problem response that offers to change it
+    else the limit of 10 per minute is reached
+        Funding-->>API: refused, too many changes
+        API-->>Web: problem response asking to wait
+    else all conditions hold
+        Funding->>DB: insert the pledge and its journal entry, commit
+        DB-->>Funding: committed
+        Funding-->>API: the pledge
+        API-->>Web: the investor's own pledge
+        Web-->>Investor: confirmation with the non-binding note
+    end
+    Note over Funding,DB: If PostgreSQL reports a conflict, the whole transaction runs again
 ```
 
-<!-- For XS/S: 1 flow above is enough. For M+: add 2-4 more (e.g. failure-mode flow, async flow). -->
+**Critical flow 2: an administrator removes a verification** (AC-17; AC-09 is the same flow with Participation in place of Accounts)
 
-**Critical flow 2: <e.g. async event propagation>** — <if applicable, otherwise N/A>.
+```mermaid
+sequenceDiagram
+    actor Admin as Administrator
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant Accounts
+    participant DB as PostgreSQL
+
+    Admin->>Web: removes an investor's verification
+    Web->>API: remove the verification
+    API->>DB: open one serializable transaction
+    API->>Funding: withdraw all pledges of this investor, cause is removed verification
+    Funding->>Accounts: is the caller an administrator
+    Accounts-->>Funding: yes
+    Funding->>DB: mark standing pledges withdrawn, add journal entries
+    API->>Accounts: remove the verification
+    Accounts->>DB: store the new verification state
+    alt both steps succeeded
+        API->>DB: commit
+        API-->>Web: done
+        Web-->>Admin: verification removed
+    else a step failed
+        API->>DB: roll back, pledges and verification stay as they were
+        API-->>Web: problem response
+        Web-->>Admin: not removed, repeat the action
+    end
+    Note over API,DB: A pledge made at the same moment conflicts here, and one of the two transactions runs again
+```
+
+**Critical flow 3: someone opens a project page** (AC-10, AC-11, AC-12, AC-14, AC-18)
+
+```mermaid
+sequenceDiagram
+    actor Person as Visitor, member or idea owner
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant Projects
+    participant DB as PostgreSQL
+
+    Person->>Web: opens a project page
+    Web->>API: funding figures of this project
+    API->>Funding: figures for this person
+    alt not signed in
+        Funding-->>API: members only, no figures
+        API-->>Web: members only
+        Web-->>Person: one line that members can see the figures
+    else signed in
+        Funding->>Projects: idea owner, stage, ask and currency
+        Projects-->>Funding: idea owner, stage, ask and currency
+        Funding->>DB: sum of standing pledges, latest change, own pledge
+        DB-->>Funding: the figures
+        Funding-->>API: total, ask, coverage, date, own pledge, missing conditions
+        API-->>Web: the figures, not to be stored by the browser
+        Web-->>Person: the figures with the non-binding note
+    end
+    opt the person is the idea owner and opens the list
+        Web->>API: pledges on this project
+        API->>Funding: pledges for this person
+        Funding->>Projects: is this person the idea owner
+        Projects-->>Funding: yes
+        Funding->>DB: latest pledge of each investor
+        DB-->>Funding: pledges
+        Funding-->>API: pledges without the withdrawal cause
+        API-->>Web: the list
+        Web-->>Person: names, amounts and dates
+    end
+```
+
+The figures come in a request of their own, separate from the project's content, because Projects may not reach Funding. If the figures fail to load, the rest of the page still shows.
 
 ## 7. Deployment view
 
