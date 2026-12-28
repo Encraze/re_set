@@ -138,50 +138,85 @@ Choices 1 and 5 depend on each other: serializable isolation closes the gap only
 
 ## 5. Building block view
 
-<!-- 🎯 Навіщо: ВНУТРІШНЯ ДЕКОМПОЗИЦІЯ — модулі, контейнери, БД. Статична топологія:   -->
-<!--           хто з ким може говорити. Без §5 §6 (сценарії) не має словника учасників. -->
-<!-- 📋 Що писати: 1 абзац про стиль (шари/гексагональна/clean/на подіях) +            -->
-<!--           дерево папок + Mermaid C4Container.                                       -->
-<!-- 📌 ОДИН Container на кожну оголошену target_surface (frontmatter): fullstack        -->
-<!--           [backend-service, web-frontend] = backend-API container + web/SPA container; -->
-<!--           [backend-service, mobile-app] = API + mobile app. Container(web, …) нижче — -->
-<!--           лише приклад однієї поверхні; додай/заміни під оголошене у §4. → _shared/surfaces.md -->
-<!-- 📌 Приклад: «web-app, content-api, media-worker, postgres, s3, cdn».                -->
-
-<One paragraph: layered / hexagonal / clean / event-driven. Why.>
+Funding is the module that changes most, and it is empty today. Inside it dependencies point inward, as the tree asks of a module with rules worth protecting: `domain` holds the rules, `application` the use cases, `infrastructure` the tables. The API block and the Web client hold no pledge rule. The one exception is the coordination in ADR 0001.
 
 **Internal decomposition:**
 
 ```
-<e.g. internal/modules/goals/>
-├── domain/       <entities + sentinel errors>
-├── app/          <use cases / services>
-├── infra/        <repository + outbox impl>
-├── ports/        <HTTP handlers, DTOs, error mapping>
-└── module.go     <self-wiring>
+src/portal/
+├── api/                    funding routes, request and answer models; the two coordinated routes
+├── db.py                   the engine, plus a helper that runs a serializable transaction and retries it
+└── funding/
+    ├── __init__.py         the public interface
+    ├── domain/             pledge, amount, pledging conditions, funding coverage, typed errors
+    ├── application/        make, change, take back, withdraw automatically, read figures, daily check
+    └── infrastructure/     tables in the schema `funding`: pledges and the change journal
+migrations/versions/        one additive migration for the schema `funding`
+web/src/                    funding panel, pledge form and pledge list on the project page
 ```
+
+**Funding's public interface:**
+
+| Operation | Called by | Rule it enforces |
+|---|---|---|
+| Make a pledge | API | every pledging condition; one standing pledge per investor and project; the rate limit |
+| Change a pledge | API | only its investor; the version they saw; the rate limit |
+| Take back a pledge | API | only its investor; the version they saw; never rate-limited |
+| Withdraw an investor's pledges, on one project or on all, with the cause | API, in the transactions of ADR 0001 | the caller is an administrator, or the investor who is leaving |
+| Read a project's funding figures for the person asking | API | the answer is built for their role |
+| Read a project's pledges | API | only the idea owner; the withdrawal cause is left out (AC-13) |
+
+**What Funding needs from modules that are not built yet:**
+
+| Module (roadmap step) | Needed |
+|---|---|
+| Accounts (2, 4) | whether a member is an administrator; verification state: none, pending or approved; display names for a set of members; removing a verification inside a given transaction; the approval date, for KPI-2 |
+| Projects (3, 5) | idea owner, stage, funding ask and currency; the day the project opened for pledges, for KPI-1 and KPI-3; a mandatory ask; a page answer that leaves the ask out for visitors (AC-18) |
+| Participation (6) | the member's role on a project; leaving or switching role inside a given transaction |
+
+Each read these modules offer must accept the caller's open transaction, so that the serializable check covers it.
 
 **C4 Container (L2):**
 
 ```mermaid
 C4Container
-    title <system> — Containers
+    title Investor pledges - Containers
 
-    Person(user, "<User>")
+    Person(person, "Visitor, member, investor, idea owner or administrator")
 
-    Container_Boundary(boundary, "<Our System>") {
-        Container(web, "<Web/API container>", "<technology>", "<purpose>")
-        Container(svc, "<Service container>", "<technology>", "<purpose>")
-        ContainerDb(db, "<DB>", "<technology>", "<purpose>")
+    Container(web, "Web client", "Vue 3, TypeScript", "Funding panel, pledge form, pledge list")
+
+    Container_Boundary(app, "Portal application") {
+        Container(api, "API block", "FastAPI", "Routes, session, problem responses, coordinated withdrawal")
+        Container(funding, "Funding", "Python module", "Pledges, change journal, totals, coverage")
+        Container(accounts, "Accounts", "Python module", "Members, roles, investor verification")
+        Container(participation, "Participation", "Python module", "Who joined and in which role")
+        Container(projects, "Projects", "Python module", "Owner, stage, funding ask and currency")
     }
 
-    System_Ext(ext, "<External>", "<purpose>")
+    ContainerDb(db, "PostgreSQL", "PostgreSQL 17.6", "One schema per module")
 
-    Rel(user, web, "<interaction>", "<protocol>")
-    Rel(web, svc, "<service calls>")
-    Rel(svc, db, "<reads/writes>", "<driver>")
-    Rel(svc, ext, "<emits>", "<protocol>")
+    Rel(person, web, "Uses", "HTTPS")
+    Rel(web, api, "Calls", "JSON over HTTPS")
+    Rel(api, funding, "Pledges and figures", "in-process")
+    Rel(api, accounts, "Removes a verification", "in-process")
+    Rel(api, participation, "Changes role", "in-process")
+    Rel(funding, accounts, "Reads verification", "in-process")
+    Rel(funding, projects, "Reads stage and ask", "in-process")
+    Rel(funding, participation, "Reads role", "in-process")
+    Rel(funding, db, "Reads and writes", "SQL")
+
+    UpdateRelStyle(api, funding, $offsetX="-45", $offsetY="-25")
+    UpdateRelStyle(api, accounts, $offsetX="-125", $offsetY="0")
+    UpdateRelStyle(api, participation, $offsetX="-75", $offsetY="-18")
+    UpdateRelStyle(funding, accounts, $offsetX="15", $offsetY="-32")
+    UpdateRelStyle(funding, participation, $offsetX="25", $offsetY="0")
+    UpdateRelStyle(funding, projects, $offsetX="-75", $offsetY="55")
+    UpdateRelStyle(funding, db, $offsetX="60", $offsetY="-40")
+    UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
 ```
+
+Accounts, Projects and Participation also read and write their own schemas; the diagram leaves those lines out. The daily check (§7) is a command in the application's image, not a container.
 
 ## 6. Runtime view
 
