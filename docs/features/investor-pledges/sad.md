@@ -390,29 +390,24 @@ ADR files live under `docs/features/investor-pledges/adr/`. The system-wide reco
 
 ## 10. Quality requirements
 
-<!-- 🎯 Навіщо: ДЕРЕВО ЯКОСТЕЙ (Quality Tree) — беремо мету з §1 і розкладаємо на          -->
-<!--           конкретні листя: тести, метрики, конфіги, drill-и. ⭐ Без §10 §1 — це       -->
-<!--           маніфест. З §10 кожна декларація мапиться на щось, ЩО МОЖНА ДОВЕСТИ.        -->
-<!-- 📋 Що писати: на кожну якість з §1 — When / Then / How verify. Числа з PRD §6 NFR     -->
-<!--           ДОСЛІВНО (не округлюй p95 ≤250мс до ≤300мс — це F6-помилка критика).        -->
-<!-- 📌 Приклад: «p95 ≤500 мс на UPDATE блоку, перевіримо k6 load test 100 req/s».        -->
+The numbers are quoted from PRD §6, which calls them proposals for the pilot.
 
-Each top-3 goal from §1 expanded into a full scenario:
+**QG-1. Confidentiality of amounts**
+- **When:** anyone reads a project page, asks for its list of pledges, or causes an error while pledging.
+- **Then:** 0 individual amounts in logs, and 0 shown as such to anyone but the idea owner and that investor.
+- **How verify:** on every change, functional tests for AC-13, AC-14 and AC-18 (`sh scripts/functional.sh`) request the figures and the list as a visitor, a member, another investor, the investor and the idea owner. A test then pledges a recognisable amount, forces a validation error and a database error, and searches the logs of every container for that amount.
 
-**QG-1. <quality attribute>**
-- **When:** <trigger condition>
-- **Then:** <expected behavior with numbers from PRD NFR>
-- **How verify:** <test / chaos drill / load test / observability>
+**QG-2. Accuracy and freshness of the total**
+- **When:** a pledge is made, changed or withdrawn, including automatically and while another change to the same investor is running.
+- **Then:** 100% of pledged totals equal the sum of the project's standing pledges, and 100% of page loads that start after a confirmed change show it.
+- **How verify:** the daily check (§7) reports 0 mismatches. Functional tests for AC-06, AC-08, AC-09 and AC-17 load the page after each change. An integration test against PostgreSQL runs a pledge and the removal of the same investor's verification at the same time, repeatedly, and expects no standing pledge afterwards.
 
-**QG-2. <quality attribute>**
-- **When:** <trigger>
-- **Then:** <expected>
-- **How verify:** <how>
+**QG-3. Latency**
+- **When:** the load test runs at ≥ 10 requests per second per instance, with 90% of requests reading figures or lists and 10% making, changing or withdrawing pledges.
+- **Then:** p95 is ≤ 500 ms for making, changing or withdrawing a pledge, and ≤ 300 ms for loading the funding figures or the idea owner's list.
+- **How verify:** a load test before release, with durations read from the portal's request log. Its tool is open (§11).
 
-**QG-3. <quality attribute>**
-- **When:** <trigger>
-- **Then:** <expected>
-- **How verify:** <how>
+**Also required:** availability of 99.0% per month, measured by an external health probe once a minute.
 
 ## 11. Risks and technical debt
 
