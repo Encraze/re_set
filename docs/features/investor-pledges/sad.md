@@ -411,25 +411,23 @@ The numbers are quoted from PRD §6, which calls them proposals for the pilot.
 
 ## 11. Risks and technical debt
 
-<!-- 🎯 Навіщо: ⭐ збирає ВСЕ, що може зламатись — і не лише технічне. Без §11 ризики   -->
-<!--           обговорюються на стендапах і губляться; борг лишається у голові того,    -->
-<!--           хто його прийняв.                                                          -->
-<!-- 📋 Що писати: таблиця ризик/борг — серйозність — мітигація — власник. Технічний    -->
-<!--           борг окремою секцією.                                                      -->
-<!-- 📌 Приклад: «EM не пушить — member не оновлює дані | High | …». Перший ризик —      -->
-<!--           часто продуктовий, не технічний. Це нормально.                            -->
-
-<!-- Severity column literals: Low / Medium / High for regular risks; "Open question" for rows
-     created by Step-7 `Save as Open Question` resolutions (see references/socratic-loop.md). -->
-
 | Risk / debt | Severity | Mitigation | Owner |
 |---|---|---|---|
-| <e.g. Outbox lag may reach hours during downstream outage> | Medium | <Alert >10 min, on-call playbook, retry backoff> | <DevOps> |
-| <e.g. No event schema versioning in v1> | Medium | <ADR-NNNN planned for v2, graceful handling of unknown fields> | <Backend> |
-| Open architectural decision: <decision-headline> | Open question | Resolve before <stage trigger or YYYY-MM-DD>; <inline rationale from Step-7 Save-as-OQ> | <owner> |
+| Roadmap steps 2 to 6 are not built. The interfaces in §5 are assumptions, including that step 4 can remove a verification and that step 6 lets an idea owner join their own project and an investor leave (PRD §8). | High | Hand the table in §5 to the planning of each step; re-check it before `/sdlc:break-tasks` | Igor Roid |
+| The rule "removing a verification withdraws the pledges" lives in two API routes. A new route or script that changes a verification or role without calling Funding leaves pledges counted. | Medium | Functional tests for AC-09 and AC-17; the daily check lists such pledges | Tech Lead |
+| Serializable isolation protects only if every transaction that takes part uses it. One that forgets loses the protection without any error. | Medium | One shared helper for all of them; the concurrency test in QG-2 | Tech Lead |
+| The documents disagree. `ARCHITECTURE.md` and `docs/bc-map.md` do not let Funding reach Participation, while the tree does (ADR 0004). The tree does not know the exception for the API block (ADR 0001). | Medium | Correct both before `/sdlc:implement-tasks`; reviews enforce these rules | Igor Roid |
+| An amount can reach a log through a database error. `src/portal/db.py` does not hide parameters today. | Medium | The three measures in §8 are in the first Funding task; the log search in QG-1 | Tech Lead |
+| The daily check and the availability probe need a host and alerting that do not exist (GAP-0002). | Medium | Add the schedule and the probe to the work on the release script | Igor Roid |
+| No database backup is taken (tree, decision 0005), so a lost disk loses every pledge and the journal. | Medium | Accepted for the pilot by the tree; revisit before launch | Igor Roid |
+| Open architectural decision: technical limit on the length of an amount | Open question | Resolve before `/sdlc:api-forge`; PRD §1 sets no upper limit, but input validation needs some length, or one request can store a number with thousands of digits | Igor Roid |
+| Open architectural decision: load-testing tool | Open question | Resolve before `/sdlc:plan-tests`; a new tool needs the author's approval | Igor Roid |
+| Open architectural decision: how long pledges and the change journal are kept, and what happens to them when a member's account is deleted | Open question | Resolve before launch; they are personal data, and deleting rows would change past KPI figures | Igor Roid |
 
 **Accepted debt (acceptable in v1, plan to fix later):**
-- <e.g. Goal entity is not versioned (immutable) — OK for v1, may need audit versioning in v2>
+- A member can work out an individual amount from the total (PRD §1).
+- A mistyped amount stays in the total until its investor corrects it (PRD §1).
+- `docs/architecture-map.md` does not exist; run `/sdlc:map-architecture` once the modules have code.
 
 ## 12. Glossary
 
