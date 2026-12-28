@@ -42,29 +42,32 @@ target_surfaces: []
 
 ## 2. Constraints
 
-<!-- 🎯 Навіщо: §4 (стратегія) працює тільки коли §2 зафіксувала, ЩО ВЖЕ ЗАФІКСОВАНО:    -->
-<!--           стек, версії, дедлайн, регуляторні вимоги. Це вхід, не вихід.             -->
-<!-- 📋 Що писати: чотири блоки — Технічні / Організаційні / Конвенції / Регуляторні.     -->
-<!-- 📌 Приклад: «Postgres 18» (не «Postgres»); «дедлайн Q3 — жорсткий» (не «бажано»).    -->
-
 **Technical.**
-- <Language + version, e.g. Go 1.26>
-- <Framework + version, e.g. chi v5.1, pgx v5.7>
-- <Datastore + version, e.g. Postgres 18>
-- <Architecture convention, e.g. hexagonal per CLAUDE.md>
+- Python 3.13, FastAPI 0.164, SQLAlchemy 2.0.58 with psycopg 3.3, Alembic 1.20, as `uv.lock` pins them.
+- Vue 3.5 single-page client in TypeScript 5.9, built by Vite 6, with Vue Router and no component library.
+- PostgreSQL 17.6, one database with one schema per module; no cache, queue or background worker exists in the stack.
+- A modular monolith: one application process, run as one container on one host.
+- PostgreSQL generates every id as a random UUID, and a table two writers may update carries a version column.
 
 **Organisational.**
-- <Effort budget, e.g. 3 person-weeks>
-- <Deadline, e.g. 2026-Q3 hard>
-- <Team composition, e.g. 1 backend + 0.5 frontend>
+- The brief estimates 4 person-weeks, without roadmap steps 4 and 6.
+- There is no deadline (PRD §1).
+- Roadmap steps 2 to 6 come first. None is built yet: every module is an empty package today.
 
 **Conventions.**
-- <Link to CLAUDE.md or project conventions>
-- <Naming, ID strategy, error-handling pattern>
+- [CLAUDE.md](../../../CLAUDE.md) and [ARCHITECTURE.md](../../../ARCHITECTURE.md), with the tree behind them. §11 lists where the two disagree.
+- A module raises typed business errors, and one handler in the API block turns them into RFC 9457 problem responses.
+- A new tool that the tree does not name needs the author's approval first.
 
 **Regulatory / external.**
-- <e.g. GDPR — user deletion behavior per ADR-NNNN>
-- <e.g. SOC2, PCI — applicable controls>
+- No payment is taken and no contract is formed on the portal. Every total carries the non-binding note.
+- Pledge detail is confidential: it links a member to an amount of money. PRD §6.1 requires a security review before release.
+- The portal is open worldwide, so pledges count as personal data under laws such as the GDPR. How long they are kept is open (§11).
+- Whether a public total is acceptable legally is open in PRD §8, due before launch.
+
+**Product rules this design relies on.**
+- Every project has a funding ask above zero from its creation on. The idea owner may change the amount, also to less than the pledged total, but never removes it.
+- The currency, USD or EUR, is fixed once the project is published.
 
 ## 3. Context and scope
 
