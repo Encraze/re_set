@@ -359,22 +359,22 @@ One scheduled task is new. Once a day the host's scheduler starts the **daily ch
 
 ## 8. Crosscutting concepts
 
-<!-- 🎯 Навіщо: НАСКРІЗНІ ПАТЕРНИ, які перетинають кілька модулів: логування, помилки,    -->
-<!--           авторизація, ID strategy, outbox, кеш. ⭐ Друга найгустіша секція.          -->
-<!--           Якщо патерн всередині одного модуля — він НЕ сюди. Якщо це конвенція        -->
-<!--           проєкту в цілому — у CLAUDE.md.                                              -->
-<!-- 📋 Що писати: таблиця концепт / конвенція / де визначено. Один рядок на концепт.      -->
-<!-- 📌 Приклад: «UUID v7 (час+випадковий, сортується) у app-layer» — як default з CLAUDE.md. -->
+The tree's concepts apply as they stand. The table gives what this feature adds.
 
-| Concept | Convention | Where defined |
+| Concept | Convention for this feature | Where defined |
 |---|---|---|
-| Logging | <e.g. structured slog, fields `module=<name>`> | <CLAUDE.md §X or here> |
-| Authentication | <e.g. JWT via session middleware> | <CLAUDE.md §X> |
-| Error handling | <e.g. domain sentinel → ports/errors.go → apperr JSON> | <CLAUDE.md §X> |
-| ID strategy | <e.g. UUID v7 in app layer> | <CLAUDE.md §X> |
-| Internationalisation | <e.g. N/A, English only> | — |
-| Observability | <e.g. OpenTelemetry on HTTP boundaries> | — |
-| Outbox / events | <module-specific patterns, if any> | <here> |
+| Authorisation | Funding decides before every read and change: visitor, member, the pledge's investor, idea owner or administrator. It refuses by default. Refused permissions are logged as security events. | [tree](../../../../re_set_kb/arch/08-crosscutting-concepts/authentication-and-authorisation.md) and here |
+| Logging | No amount in any line. Three leaks need closing: the engine in `src/portal/db.py` must hide statement parameters; an unexpected database error is logged by its code and constraint name only, because PostgreSQL's detail text can quote the row; PostgreSQL's own log must leave that detail out. | [tree](../../../../re_set_kb/arch/08-crosscutting-concepts/logging.md) and here |
+| Errors | Typed errors from Funding: conditions missing (all of them), pledge exists, pledge changed meanwhile (with its current state), too many changes, not allowed. A validation error names the field and never repeats the value. | [tree](../../../../re_set_kb/arch/08-crosscutting-concepts/error-handling.md) and here |
+| Amounts | Whole numbers, stored in a numeric column without a fraction. They cross the API as strings of digits, because JavaScript loses precision on very large numbers. Each pledge row also stores its currency. | here |
+| Funding coverage | Funding computes it with integer arithmetic, rounds down to one decimal place and marks a value above 0% but below 0.1%. The client only shows it. | here, AC-10 |
+| Concurrency | A change or withdrawal names the pledge and the version the investor saw (AC-07). A partial unique index allows one standing pledge per investor and project (AC-03). | [tree](../../../../re_set_kb/arch/08-crosscutting-concepts/persistence.md), ADR 0005 |
+| Transactions | Every Funding change runs at serializable isolation through one shared helper, which tries up to three times and then asks the person to repeat the action. | ADR 0005 |
+| Rate limit | Accepted makings and changes of the last minute are counted in the change journal, inside the same transaction. An unchanged amount writes no entry, so it does not count (AC-24). | here, AC-23 |
+| Caching | None. Answers with figures tell the browser not to store them. | ADR 0003 |
+| Events | None. The bounded context map's `PledgeMade` stays a name for a journal entry; nothing is published. | ADR 0001 |
+| ID strategy | Random UUIDs from PostgreSQL. | [tree](../../../../re_set_kb/arch/08-crosscutting-concepts/persistence.md) |
+| Internationalisation | English only. | [tree](../../../../re_set_kb/arch/02-constraints.md) |
 
 ## 9. Architecture decisions
 
