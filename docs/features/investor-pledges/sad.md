@@ -220,9 +220,11 @@ Accounts, Projects and Participation also read and write their own schemas; the 
 
 ## 6. Runtime view
 
-These three flows seed the section. The stage `complete-sequence-diagrams` adds the rest, one for every acceptance criterion.
+The flows below cover every user story and acceptance criterion of the PRD. The table at the end of the section maps them.
 
-**Critical flow 1: an investor makes a pledge** (AC-01, AC-03, AC-15, AC-16, AC-21, AC-22, AC-23)
+### Critical flow 1: an investor makes a pledge
+
+Covers AC-01, AC-03, AC-15, AC-16, AC-21, AC-22, AC-23.
 
 ```mermaid
 sequenceDiagram
@@ -267,7 +269,9 @@ sequenceDiagram
     Note over Funding,DB: If PostgreSQL reports a conflict, the whole transaction runs again
 ```
 
-**Critical flow 2: an administrator removes a verification** (AC-17; AC-09 is the same flow with Participation in place of Accounts)
+### Critical flow 2: an administrator removes a verification
+
+Covers AC-17; AC-09 is the same flow with Participation in place of Accounts.
 
 ```mermaid
 sequenceDiagram
@@ -299,7 +303,9 @@ sequenceDiagram
     Note over API,DB: A pledge made at the same moment conflicts here, and one of the two transactions runs again
 ```
 
-**Critical flow 3: someone opens a project page** (AC-10 to AC-16, AC-18, AC-21, AC-22)
+### Critical flow 3: someone opens a project page
+
+Covers AC-10 to AC-16, AC-18, AC-21, AC-22.
 
 ```mermaid
 sequenceDiagram
@@ -348,6 +354,268 @@ sequenceDiagram
 ```
 
 The figures come in a request of their own, separate from the project's content, because Projects may not reach Funding. If the figures fail to load, the rest of the page still shows.
+
+### Critical flow 4: an investor changes their pledge
+
+Covers AC-02, AC-06, AC-07, AC-14, AC-21, AC-23 and AC-24.
+
+```mermaid
+sequenceDiagram
+    actor Investor
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant DB as PostgreSQL
+
+    Note over Investor,Web: Precondition: the page shows the investor's standing pledge, in any project stage
+    Investor->>Web: enters a new amount and confirms
+    Web->>API: change this pledge, with the amount and the version the investor saw
+    API->>API: check session, origin and the shape of the request
+    API->>Funding: change this pledge for this member
+    Funding->>DB: open a serializable transaction
+    Funding->>DB: this pledge, and the investor's changes in the last minute
+    DB-->>Funding: found rows
+    alt the amount is not a whole number of at least 1
+        Funding-->>API: refused, invalid amount
+        API-->>Web: problem response naming the field, without the value
+        Web-->>Investor: the amount must be a whole number of at least 1 in the project's currency
+    else the pledge belongs to another investor
+        Funding-->>API: refused, not allowed, logged as a security event
+        API-->>Web: problem response, only its investor can change a pledge
+    else the pledge was changed or withdrawn since the investor saw it
+        Funding-->>API: refused, with the pledge as it is now
+        API-->>Web: problem response with the current state
+        Web-->>Investor: the current amount to act on again, or that the pledge is withdrawn
+    else the amount is the same as before
+        Funding-->>API: the pledge, nothing recorded
+        API-->>Web: the unchanged pledge
+        Web-->>Investor: the pledge with its earlier date
+    else the limit of 10 per minute is reached
+        Funding-->>API: refused, too many changes
+        API-->>Web: problem response asking to wait
+    else the change is accepted
+        Funding->>DB: store the new amount, version and date, add a journal entry, commit
+        Note over Funding,DB: persists the pledge and its journal entry
+        DB-->>Funding: committed
+        Funding-->>API: the changed pledge
+        API-->>Web: the investor's own pledge
+        Web-->>Investor: confirmation with the new amount
+    end
+    Note over Funding,DB: On a conflict the transaction runs again, up to three times in all, then the investor is asked to repeat the action
+    Note over Investor,DB: Postcondition: the next page load shows the new total and its new date, a refused or unchanged amount moves neither
+```
+
+The stage is not checked here, because AC-21 lets an investor change a standing pledge in any stage. An unchanged amount is recognised before the limit is counted, so confirming the same amount is never refused for too many changes.
+
+### Critical flow 5: an investor takes back their pledge
+
+Covers AC-07, AC-08, AC-14, AC-21 and AC-23.
+
+```mermaid
+sequenceDiagram
+    actor Investor
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant DB as PostgreSQL
+
+    Note over Investor,Web: Precondition: the page shows the investor's standing pledge, in any project stage
+    Investor->>Web: takes back the pledge, no reason is asked
+    Web->>API: withdraw this pledge, with the version the investor saw
+    API->>API: check session, origin and the shape of the request
+    API->>Funding: take back this pledge for this member
+    Funding->>DB: open a serializable transaction
+    Funding->>DB: this pledge
+    DB-->>Funding: found row
+    alt the pledge belongs to another investor
+        Funding-->>API: refused, not allowed, logged as a security event
+        API-->>Web: problem response, only its investor can withdraw a pledge
+    else the pledge was changed or withdrawn since the investor saw it
+        Funding-->>API: refused, with the pledge as it is now
+        API-->>Web: problem response with the current state
+        Web-->>Investor: the current amount to act on again, or that the pledge is withdrawn
+    else the withdrawal is accepted
+        Funding->>DB: mark the pledge withdrawn with date and cause, add a journal entry, commit
+        Note over Funding,DB: persists the pledge and its journal entry
+        DB-->>Funding: committed
+        Funding-->>API: the withdrawn pledge
+        API-->>Web: the investor's own pledge, withdrawn
+        Web-->>Investor: confirmation that the pledge is withdrawn
+    end
+    Note over Funding,DB: On a conflict the transaction runs again, up to three times in all, then the investor is asked to repeat the action
+    Note over Investor,DB: Postcondition: the next page load leaves the pledge out of the total, and the investor may pledge again in the funding stage
+```
+
+Funding checks neither the stage nor the limit of 10 per minute here: a withdrawal is never refused for either reason, and its journal entry does not count toward the limit.
+
+### Critical flow 6: an investor leaves a project or switches role
+
+Covers AC-09.
+
+```mermaid
+sequenceDiagram
+    actor Investor
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant Participation
+    participant DB as PostgreSQL
+
+    Note over Investor,Web: Precondition: the member joined the project as an investor
+    Investor->>Web: leaves the project, or picks another role on it
+    Web->>API: leave, or switch to this role
+    API->>API: check session, origin and the shape of the request
+    API->>DB: open one serializable transaction
+    API->>Funding: withdraw this investor's pledge on this project, with the cause
+    Funding->>Funding: check that the caller is this investor
+    opt a standing pledge exists
+        Funding->>DB: mark it withdrawn with date and cause, add a journal entry
+        Note over Funding,DB: persists the pledge and its journal entry
+    end
+    Funding-->>API: done
+    API->>Participation: end the participation, or change the role
+    Participation->>DB: store the new state
+    Note over Participation,DB: persists the participation
+    alt both steps succeeded
+        API->>DB: commit
+        API-->>Web: done
+        Web-->>Investor: the investor has left, or has the new role
+    else a step failed
+        API->>DB: roll back, pledge and role stay as they were
+        API-->>Web: problem response
+        Web-->>Investor: nothing changed, repeat the action
+    end
+    Note over API,DB: On a conflict the whole transaction runs again, up to three times in all, then it counts as failed
+    Note over Investor,DB: Postcondition: the next page load leaves the pledge out of the total and shows the investor the withdrawn pledge with date and cause. Rejoining does not bring it back
+```
+
+### Critical flow 7: someone asks for a project's list of pledges
+
+Covers AC-13 and AC-14. Flow 3 shows the same request made by the idea owner from the project page; this flow adds the refusals and the content of the list.
+
+```mermaid
+sequenceDiagram
+    actor Person as Idea owner, or anyone else
+    participant Web as Web client
+    participant API as API block
+    participant Funding
+    participant Projects
+    participant Accounts
+    participant DB as PostgreSQL
+
+    Person->>Web: opens the list of pledges
+    Web->>API: pledges on this project
+    API->>API: check session
+    API->>Funding: pledges for this person
+    alt not signed in
+        Funding-->>API: refused, sign-in needed
+        API-->>Web: problem response without any pledge
+    else signed in
+        Funding->>Projects: idea owner of this project
+        Projects-->>Funding: idea owner
+        alt the person is not the idea owner
+            Funding-->>API: refused, not allowed, logged as a security event
+            API-->>Web: problem response without any pledge
+            Web-->>Person: only the idea owner sees individual pledges
+        else the person is the idea owner
+            Funding->>DB: latest pledge of each investor on this project
+            DB-->>Funding: standing and withdrawn pledges
+            Funding->>Accounts: display names of these investors
+            Accounts-->>Funding: display names
+            Funding-->>API: one row per investor, without the withdrawal cause
+            API-->>Web: the list, not to be stored by the browser
+            Web-->>Person: name, amount and last change, a withdrawn pledge with its label and withdrawal date
+        end
+    end
+    Note over Person,DB: Postcondition: no pledge has changed. A refused member still sees the total, and an investor their own pledge, through flow 3
+```
+
+### Critical flow 8: the idea owner changes the funding ask
+
+Covers AC-12 and AC-19. Projects owns the ask, so roadmap step 3 builds the first half; Funding only reads the result.
+
+```mermaid
+sequenceDiagram
+    actor Person as Idea owner, then any member
+    participant Web as Web client
+    participant API as API block
+    participant Projects
+    participant Funding
+    participant DB as PostgreSQL
+
+    Note over Person,Web: Precondition: a published project with an ask in EUR, with or without pledges
+    Person->>Web: edits the funding ask
+    Web->>API: change the ask of this project
+    API->>Projects: change the ask for this member
+    Projects->>DB: this project
+    DB-->>Projects: current ask, currency and publication
+    alt the request changes the currency
+        Projects-->>API: refused, the currency is fixed once a project is published
+        API-->>Web: problem response
+        Web-->>Person: the currency stays EUR, the amount can still be changed
+    else the request changes only the amount
+        Projects->>DB: store the new ask and the change with its date
+        Note over Projects,DB: persists the project's ask and the history of its changes
+        DB-->>Projects: committed
+        Projects-->>API: the new ask
+        API-->>Web: the changed project
+        Web-->>Person: the new ask
+    end
+    Note over Person,DB: Later, a member loads the project page (flow 3, shortened here)
+    Web->>API: funding figures of this project
+    API->>Funding: figures for this member
+    Funding->>Projects: idea owner, stage, ask and currency
+    Projects-->>Funding: idea owner, stage, ask and currency
+    Funding->>DB: sum of standing pledges and latest change
+    DB-->>Funding: same total and date as before
+    Funding-->>API: coverage computed from the ask as it is now
+    API-->>Web: the figures
+    Web-->>Person: new coverage, same total and same last-changed date
+```
+
+### Coverage: US/AC → flows
+
+| ID | Realized by (§6 heading) | How | Note |
+|---|---|---|---|
+| US-01 | Critical flow 1: an investor makes a pledge | flow |  |
+| US-02 | Critical flow 4: an investor changes their pledge | flow |  |
+| US-03 | Critical flow 5: an investor takes back their pledge<br>Critical flow 6: an investor leaves a project or switches role | flow |  |
+| US-04 | Critical flow 3: someone opens a project page<br>Critical flow 8: the idea owner changes the funding ask | flow |  |
+| US-05 | Critical flow 7: someone asks for a project's list of pledges<br>Critical flow 3: someone opens a project page | flow |  |
+| US-06 | Critical flow 1: an investor makes a pledge<br>Critical flow 3: someone opens a project page | flow |  |
+| US-07 | Critical flow 2: an administrator removes a verification | flow |  |
+| US-08 | Critical flow 3: someone opens a project page | flow |  |
+| AC-01 | Critical flow 1: an investor makes a pledge | flow |  |
+| AC-02 | Critical flow 4: an investor changes their pledge | branch | `alt the amount is not a whole number of at least 1`; making a pledge (flow 1) refuses such an amount the same way |
+| AC-03 | Critical flow 1: an investor makes a pledge | branch | `else a standing pledge exists` |
+| AC-04 | — | N/A | withdrawn in the PRD on 2026-12-28 |
+| AC-05 | Critical flow 1: an investor makes a pledge | flow | the idea owner meets the same conditions as any investor |
+| AC-06 | Critical flow 4: an investor changes their pledge | flow |  |
+| AC-07 | Critical flow 4: an investor changes their pledge<br>Critical flow 5: an investor takes back their pledge | branch | `else the pledge was changed or withdrawn since the investor saw it` |
+| AC-08 | Critical flow 5: an investor takes back their pledge | flow |  |
+| AC-09 | Critical flow 6: an investor leaves a project or switches role | flow | the investor then sees the withdrawn pledge through flow 3 |
+| AC-10 | Critical flow 3: someone opens a project page | flow | `else signed in` |
+| AC-11 | Critical flow 3: someone opens a project page | flow | `else signed in`, with a sum of 0 |
+| AC-12 | Critical flow 8: the idea owner changes the funding ask | flow |  |
+| AC-13 | Critical flow 7: someone asks for a project's list of pledges | flow |  |
+| AC-14 | Critical flow 7: someone asks for a project's list of pledges<br>Critical flow 4: an investor changes their pledge<br>Critical flow 5: an investor takes back their pledge | branch | `alt the person is not the idea owner` for the list; `the pledge belongs to another investor` for a change or withdrawal |
+| AC-15 | Critical flow 1: an investor makes a pledge<br>Critical flow 3: someone opens a project page | branch | `alt a condition is missing`; flow 3 tells it beforehand |
+| AC-16 | Critical flow 1: an investor makes a pledge<br>Critical flow 3: someone opens a project page | branch | `alt a condition is missing`; flow 3 tells it beforehand |
+| AC-17 | Critical flow 2: an administrator removes a verification | flow | the investor then sees the withdrawn pledges through flow 3 |
+| AC-18 | Critical flow 3: someone opens a project page | branch | `alt not signed in` |
+| AC-19 | Critical flow 8: the idea owner changes the funding ask | branch | `alt the request changes the currency` |
+| AC-20 | — | N/A | withdrawn in the PRD on 2026-12-28 |
+| AC-21 | Critical flow 1: an investor makes a pledge<br>Critical flow 4: an investor changes their pledge<br>Critical flow 5: an investor takes back their pledge | branch | `alt a condition is missing` for a new pledge; flows 4 and 5 do not check the stage |
+| AC-22 | Critical flow 1: an investor makes a pledge<br>Critical flow 3: someone opens a project page | branch | `alt a condition is missing`, naming all of them |
+| AC-23 | Critical flow 1: an investor makes a pledge<br>Critical flow 4: an investor changes their pledge<br>Critical flow 5: an investor takes back their pledge | branch | `else the limit of 10 per minute is reached`; flow 5 has no limit |
+| AC-24 | Critical flow 4: an investor changes their pledge | branch | `else the amount is the same as before` |
+
+Coverage: 8/8 user stories · 24/24 ACs — 2 non-runtime N/A.
+
+**Flags:**
+- No participant is new: every one is declared in §5.
+- No flow needs a new ADR. Flow 4 settles one point the PRD leaves open: an unchanged amount is recognised before the limit of 10 per minute is counted.
+- Roadmap step 3 (Projects) builds the ask and currency change in flow 8. It must also refuse to remove the ask or set it to zero (§2), which no criterion here covers.
 
 ## 7. Deployment view
 
