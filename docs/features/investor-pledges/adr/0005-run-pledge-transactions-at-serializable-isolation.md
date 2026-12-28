@@ -49,7 +49,7 @@ It works only because the withdrawal and the status change share one transaction
 - A use case may run more than once, so it must have no effect outside the database.
 
 **Neutral**
-- Reading the figures stays at the default isolation, since one statement sees one consistent state.
+- Reading the figures stays at the default isolation. The total and its date come from one query and agree with each other. The ask, verification and role are read separately, so a change in between can show for one page load; nothing is decided from it, because making a pledge checks everything again.
 - The version column still answers the investor with two windows open (AC-07); isolation does not cover that case.
 
 ## Links

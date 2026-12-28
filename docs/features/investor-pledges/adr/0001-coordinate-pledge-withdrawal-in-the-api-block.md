@@ -49,12 +49,12 @@ Funding still checks the caller itself, because it runs before the other module 
 - No new process, table or library.
 
 **Negative**
-- Two routes of the API block now carry a business rule and open a transaction, against two rules of the tree. The tree needs a note on this exception.
+- Two routes of the API block now carry a business rule and open a transaction, against two rules of the tree.
 - Any new route or script that changes a verification or role must remember to call Funding. The daily check finds pledges that were missed.
+- The operations of Accounts, Participation and Funding that take part must accept a transaction opened by the caller, while the tree lets modules pass only ids and plain data. The tree needs a note on all three exceptions.
 - While Funding fails, a verification cannot be removed.
 
 **Neutral**
-- The operations of Accounts, Participation and Funding that take part must accept a transaction opened by the caller.
 - Moving to option 1 later would change the two routes and add an event to two modules.
 
 ## Links

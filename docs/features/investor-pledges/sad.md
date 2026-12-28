@@ -38,7 +38,7 @@ target_surfaces: [backend-service, web-frontend]
 
 **Decision overrides:**
 
-- Decision override: the API block coordinates two modules when a verification is removed or an investor leaves, and opens the transaction for it — rationale: the author's choice on 2026-12-28 ([ADR 0001](./adr/0001-coordinate-pledge-withdrawal-in-the-api-block.md)). It is an exception to two rules of the tree: the API block decides nothing, and a transaction is opened in a module's application layer.
+- Decision override: the API block coordinates two modules when a verification is removed or an investor leaves, and opens the transaction for it — rationale: the author's choice on 2026-12-28 ([ADR 0001](./adr/0001-coordinate-pledge-withdrawal-in-the-api-block.md)). It is an exception to three rules of the tree: the API block decides nothing, a transaction is opened in a module's application layer, and modules pass each other only ids and plain data. Here a module also accepts a transaction that another part opened, and so do the reads Funding makes in other modules.
 
 ## 2. Constraints
 
@@ -129,7 +129,7 @@ The API gains funding routes, and the project page gains a funding panel, a pled
 **Top strategic choices (the seeds for ADRs):**
 
 1. **The API block coordinates automatic withdrawal, in one transaction.** When a verification is removed or an investor leaves, the route first asks Funding to withdraw the pledges and then asks Accounts or Participation to change the status. Both steps commit together or not at all, so the total never counts an investor who no longer qualifies. → [ADR 0001](./adr/0001-coordinate-pledge-withdrawal-in-the-api-block.md)
-2. **A pledge is a row, with an append-only change journal beside it.** The row holds the current state. The journal holds every making, change and withdrawal with its amount, cause and time, which KPI-1, KPI-4 and the limit in AC-23 need. → [ADR 0002](./adr/0002-keep-pledge-rows-with-an-append-only-change-journal.md)
+2. **A pledge is a row, with an append-only change journal beside it.** The row holds the current state and, once withdrawn, the date and cause that its investor sees. The journal holds every making, change and withdrawal with its amount, cause and time, which KPI-1, KPI-4 and the limit in AC-23 need. → [ADR 0002](./adr/0002-keep-pledge-rows-with-an-append-only-change-journal.md)
 3. **The pledged total is computed on every read.** Nothing stores it, so it cannot drift from the pledges, and no cache can make it stale. → [ADR 0003](./adr/0003-compute-pledged-total-on-read.md)
 4. **Funding checks every pledging condition itself.** It reads verification from Accounts, the owner, stage and ask from Projects, and the investor role from Participation. One place can then name every missing condition at once (AC-22). → [ADR 0004](./adr/0004-read-investor-role-through-participation.md)
 5. **Pledge changes run at serializable isolation.** PostgreSQL then stops a pledge made at the very moment its investor loses the right to pledge. → [ADR 0005](./adr/0005-run-pledge-transactions-at-serializable-isolation.md)
@@ -163,7 +163,7 @@ web/src/                    funding panel, pledge form and pledge list on the pr
 | Change a pledge | API | only its investor; the version they saw; the rate limit |
 | Take back a pledge | API | only its investor; the version they saw; never rate-limited |
 | Withdraw an investor's pledges, on one project or on all, with the cause | API, in the transactions of ADR 0001 | the caller is an administrator, or the investor who is leaving |
-| Read a project's funding figures for the person asking | API | the answer is built for their role |
+| Read a project's funding figures for the person asking | API | the answer is built for their role; a signed-in person also gets the pledging conditions they miss and their own latest pledge, a withdrawn one with its date and cause (AC-09, AC-17) |
 | Read a project's pledges | API | only the idea owner; the withdrawal cause is left out (AC-13) |
 
 **What Funding needs from modules that are not built yet:**
@@ -171,7 +171,7 @@ web/src/                    funding panel, pledge form and pledge list on the pr
 | Module (roadmap step) | Needed |
 |---|---|
 | Accounts (2, 4) | whether a member is an administrator; verification state: none, pending or approved; display names for a set of members; removing a verification inside a given transaction; the approval date, for KPI-2 |
-| Projects (3, 5) | idea owner, stage, funding ask and currency; the day the project opened for pledges, for KPI-1 and KPI-3; a mandatory ask; a page answer that leaves the ask out for visitors (AC-18) |
+| Projects (3, 5) | idea owner, stage, funding ask and currency; every change of the ask with its date, kept from the start, for KPI-1; the day the project opened for pledges, for KPI-1 and KPI-3; a mandatory ask; a page answer that leaves the ask out for visitors (AC-18) |
 | Participation (6) | the member's role on a project; leaving or switching role inside a given transaction |
 
 Each read these modules offer must accept the caller's open transaction, so that the serializable check covers it.
@@ -299,7 +299,7 @@ sequenceDiagram
     Note over API,DB: A pledge made at the same moment conflicts here, and one of the two transactions runs again
 ```
 
-**Critical flow 3: someone opens a project page** (AC-10, AC-11, AC-12, AC-14, AC-18)
+**Critical flow 3: someone opens a project page** (AC-10 to AC-16, AC-18, AC-21, AC-22)
 
 ```mermaid
 sequenceDiagram
@@ -307,7 +307,9 @@ sequenceDiagram
     participant Web as Web client
     participant API as API block
     participant Funding
+    participant Accounts
     participant Projects
+    participant Participation
     participant DB as PostgreSQL
 
     Person->>Web: opens a project page
@@ -320,6 +322,10 @@ sequenceDiagram
     else signed in
         Funding->>Projects: idea owner, stage, ask and currency
         Projects-->>Funding: idea owner, stage, ask and currency
+        Funding->>Accounts: verification state of this member
+        Accounts-->>Funding: approved, pending or none
+        Funding->>Participation: role on this project
+        Participation-->>Funding: investor, another role or none
         Funding->>DB: sum of standing pledges, latest change, own pledge
         DB-->>Funding: the figures
         Funding-->>API: total, ask, coverage, date, own pledge, missing conditions
@@ -333,6 +339,8 @@ sequenceDiagram
         Projects-->>Funding: yes
         Funding->>DB: latest pledge of each investor
         DB-->>Funding: pledges
+        Funding->>Accounts: display names of these investors
+        Accounts-->>Funding: display names
         Funding-->>API: pledges without the withdrawal cause
         API-->>Web: the list
         Web-->>Person: names, amounts and dates
@@ -416,7 +424,7 @@ The numbers are quoted from PRD §6, which calls them proposals for the pilot.
 | Roadmap steps 2 to 6 are not built. The interfaces in §5 are assumptions, including that step 4 can remove a verification and that step 6 lets an idea owner join their own project and an investor leave (PRD §8). | High | Hand the table in §5 to the planning of each step; re-check it before `/sdlc:break-tasks` | Igor Roid |
 | The rule "removing a verification withdraws the pledges" lives in two API routes. A new route or script that changes a verification or role without calling Funding leaves pledges counted. | Medium | Functional tests for AC-09 and AC-17; the daily check lists such pledges | Tech Lead |
 | Serializable isolation protects only if every transaction that takes part uses it. One that forgets loses the protection without any error. | Medium | One shared helper for all of them; the concurrency test in QG-2 | Tech Lead |
-| The documents disagree. `ARCHITECTURE.md` and `docs/bc-map.md` do not let Funding reach Participation, while the tree does (ADR 0004). The tree does not know the exception for the API block (ADR 0001). | Medium | Correct both before `/sdlc:implement-tasks`; reviews enforce these rules | Igor Roid |
+| The documents disagree. `ARCHITECTURE.md` and `docs/bc-map.md` do not let Funding reach Participation, while the tree does (ADR 0004). The tree does not know the exceptions for the API block and for transactions shared between modules (ADR 0001). | Medium | Correct both before `/sdlc:implement-tasks`; reviews enforce these rules | Igor Roid |
 | An amount can reach a log through a database error. `src/portal/db.py` does not hide parameters today. | Medium | The three measures in §8 are in the first Funding task; the log search in QG-1 | Tech Lead |
 | The daily check and the availability probe need a host and alerting that do not exist (GAP-0002). | Medium | Add the schedule and the probe to the work on the release script | Igor Roid |
 | No database backup is taken (tree, decision 0005), so a lost disk loses every pledge and the journal. | Medium | Accepted for the pilot by the tree; revisit before launch | Igor Roid |

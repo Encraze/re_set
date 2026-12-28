@@ -33,23 +33,23 @@ An investor can change a pledge, take it back and pledge again. Pages need only 
 
 ## Decision outcome
 
-**Chosen:** Option 1. The row keeps reads and the uniqueness rule simple, and the journal answers the KPIs for any date and supplies the rate limit without another counter.
+**Chosen:** Option 1. The row keeps reads and the uniqueness rule simple, and the journal gives the pledged amounts for any date and supplies the rate limit without another counter.
 
-Each pledge is a row of its own. Pledging again after a withdrawal adds a new row, and the old one stays withdrawn for good. A journal entry records the pledge, what happened, the amount, the withdrawal cause and the time. Both tables are written in the same transaction, and journal entries are never changed.
+Each pledge is a row of its own, and a withdrawn one also holds the date and cause, because its investor sees both (AC-09, AC-17). Pledging again after a withdrawal adds a new row, and the old one stays withdrawn for good. A journal entry records the pledge, what happened, the amount, the withdrawal cause and the time. Both tables are written in the same transaction, and journal entries are never changed.
 
 ## Consequences
 
 **Positive**
-- Every KPI can be computed later, for any date.
+- KPI-1 and KPI-4 can be computed later, for any date. KPI-1 also needs the funding ask of that date, so Projects must keep every change of the ask (SAD §5).
 - The daily check has two independent sources to compare.
 - A withdrawn pledge cannot return, because nothing turns its row back.
 
 **Negative**
-- Every change writes to two tables.
+- Every change writes to two tables, and a withdrawal cause is stored in both.
 - More confidential data is stored, and it grows. How long it is kept is open (SAD §11).
 
 **Neutral**
-- PRD §3 parks showing pledge history to people. The journal is internal, and no route returns it.
+- PRD §3 parks showing pledge history to people. The journal is internal, and no route returns it; what people see comes from the pledge rows.
 
 ## Links
 
