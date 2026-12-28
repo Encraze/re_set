@@ -378,17 +378,15 @@ The tree's concepts apply as they stand. The table gives what this feature adds.
 
 ## 9. Architecture decisions
 
-<!-- 🎯 Навіщо: ЗВОРОТНИЙ ІНДЕКС на папку adr/. `ls adr/` дає файли, §9 дає семантику —    -->
-<!--           чому вони існують, до якого зрізу SAD привʼязані, у якому статусі.           -->
-<!-- 📋 Що писати: таблиця з 4 колонками. Один рядок на ADR. Mixed status — це OK.         -->
-<!-- 📌 Приклад: «0001 | Зберігати урок як таблицю блоків | Accepted | §4».                -->
-
 | # | Title | Status | Section |
 |---|---|---|---|
-| <NNNN> | <imperative — e.g. "Use sliding window for rate limiting"> | Accepted | §<N> |
-| <NNNN> | <imperative — e.g. "Co-locate outbox worker in API process"> | Accepted | §<N> |
+| [0001](./adr/0001-coordinate-pledge-withdrawal-in-the-api-block.md) | Coordinate pledge withdrawal in the API block, in one transaction | Accepted | §4 |
+| [0002](./adr/0002-keep-pledge-rows-with-an-append-only-change-journal.md) | Keep pledge rows with an append-only change journal | Accepted | §4 |
+| [0003](./adr/0003-compute-pledged-total-on-read.md) | Compute the pledged total on read | Accepted | §4 |
+| [0004](./adr/0004-read-investor-role-through-participation.md) | Read the investor role through Participation | Accepted | §4 |
+| [0005](./adr/0005-run-pledge-transactions-at-serializable-isolation.md) | Run pledge transactions at serializable isolation | Accepted | §4 |
 
-ADR files live under `docs/features/<slug>/adr/NNNN-<title>.md`.
+ADR files live under `docs/features/investor-pledges/adr/`. The system-wide records are in the [tree](../../../../re_set_kb/arch/09-architecture-decisions/README.md) and have their own numbering.
 
 ## 10. Quality requirements
 
