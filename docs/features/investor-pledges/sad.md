@@ -431,14 +431,24 @@ The numbers are quoted from PRD §6, which calls them proposals for the pilot.
 
 ## 12. Glossary
 
-<!-- 🎯 Навіщо: ⭐ СЛОВНИК ДОМЕНУ, який припиняє суперечки через рік («checkpoint —      -->
-<!--           weekly чи biweekly? Quarter — календарний чи фіскальний?»).                -->
-<!-- 📋 Що писати: таблиця термін / значення. Бізнес-терміни + технічні вперемішку.       -->
-<!--           Один термін може мати дві мови у заголовку: «Goal (Обʼєктив)».              -->
-<!-- 📌 Приклад: «Lesson | урок усередині курсу, що складається з блоків (text, video)». -->
+Domain terms are quoted in short from [CONTEXT.md](./CONTEXT.md), which wins if they differ.
 
 | Term | Meaning |
 |---|---|
-| <e.g. Goal> | <quarterly intent in statement form> |
-| <e.g. KR> | <Key Result — measurable target linked to a Goal> |
-| <e.g. Checkpoint> | <bi-weekly progress update on a KR> |
+| Administrator | A platform role that approves investor verification |
+| Funding ask | The amount the project's owner says the project needs |
+| Funding coverage | The pledged total as a percentage of the funding ask; it can exceed 100% |
+| Idea owner | The member who created a project page and manages it |
+| Investor | A member who joined a project to pledge |
+| Member | Anyone signed up and signed in |
+| Pledge | An amount a verified investor states they are ready to invest in a project; it moves no money |
+| Pledged total | The sum of a project's standing pledges |
+| Standing pledge | A pledge that currently counts toward the pledged total |
+| Verified investor | A member whose investor verification an administrator approved |
+| Visitor | Someone browsing without signing in |
+| Withdrawn pledge | A pledge that no longer counts, because its investor took it back, lost their verification or left the project |
+| Change journal | Technical: the append-only table that records every making, change and withdrawal of a pledge |
+| Daily check | Technical: the scheduled command that compares totals with the change journal and looks for pledges that should not stand |
+| Pledging conditions | Technical: the investor verification, investor role and funding stage a new pledge needs |
+| Serializable isolation | Technical: the strictest PostgreSQL transaction mode, in which concurrent transactions must have the same result as if they ran one after another |
+| The tree | The arc42 document of the whole portal, in the AI context repo |
