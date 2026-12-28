@@ -6,7 +6,7 @@ updated_at: "2026-12-28"
 feature_size: M
 stage: "04-05"
 ticket: "none (roadmap step 7)"
-target_surfaces: []
+target_surfaces: [backend-service, web-frontend]
 ---
 
 # Software Architecture Document — investor-pledges
@@ -120,30 +120,21 @@ C4Context
 
 ## 4. Solution strategy
 
-<!-- 🎯 Навіщо: 3-4 СТРАТЕГІЧНІ СТОВПИ, з яких потім ростуть усі ADR. Без §4 кожен ADR    -->
-<!--           виглядає випадковим — нема зонтика. ⭐ Найгустіша секція — тут ADR-gate    -->
-<!--           спрацьовує майже завжди (рішення незворотні + мульти-модульні).            -->
-<!-- 📋 Що писати: спершу Target surface(s), потім 3-4 стратегічні вибори.                -->
-<!--           На кожен — заголовок + 2-3 речення rationale.                              -->
-<!-- 📌 ПЕРШЕ рішення §4 — Target surface(s): ЩО САМЕ будуємо. Записується у frontmatter   -->
-<!--           target_surfaces: [...] і гейтить §5 (один контейнер на поверхню) + усі       -->
-<!--           наступні стадії. Деривиться з PRD §1 «для кого» + §4 ролей. → _shared/surfaces.md -->
-<!-- 📌 Приклад: «Зберігати урок як таблицю блоків» — стовп, з якого виросло ADR-0001.    -->
+**Target surface(s):** `[backend-service, web-frontend]`
 
-**Target surface(s) (the first decision — what's being built):** `<e.g. [backend-service, web-frontend]>`
-<!-- Mirror this list into the frontmatter `target_surfaces`. For each declared UI surface          -->
-<!-- (web-frontend / mobile-app / desktop-app) add a UI-architecture choice below (web → SSR/SPA/   -->
-<!-- hybrid; mobile → native/cross-platform). Multi-surface is usually an ADR (multi-module +       -->
-<!-- irreversible). The UI reuses the repo's existing design system / components / tokens from       -->
-<!-- architecture-map.md §Frontend — it does not design greenfield. → _shared/surfaces.md           -->
+The API gains funding routes, and the project page gains a funding panel, a pledge form and the idea owner's list. Both surfaces are fixed by the tree's [application stack](../../../../re_set_kb/arch/09-architecture-decisions/0001-application-stack.md), so there is no new decision to record.
+
+**UI architecture (inline, no ADR):** the client stays a single-page application that calls the API on its own origin. The panel, the form and the list are plain Vue components with scoped styles. No state library is added: each view keeps what the API answered when it loaded.
 
 **Top strategic choices (the seeds for ADRs):**
 
-1. **<e.g. Module isolation through events>** — <2-3 sentences rationale referencing Quality Goals and constraints>.
-2. **<e.g. Single-store persistence (Postgres)>** — <2-3 sentences>.
-3. **<e.g. UI-architecture: SPA consuming the backend API>** — <per declared UI surface; 2-3 sentences>.
+1. **The API block coordinates automatic withdrawal, in one transaction.** When a verification is removed or an investor leaves, the route first asks Funding to withdraw the pledges and then asks Accounts or Participation to change the status. Both steps commit together or not at all, so the total never counts an investor who no longer qualifies. → [ADR 0001](./adr/0001-coordinate-pledge-withdrawal-in-the-api-block.md)
+2. **A pledge is a row, with an append-only change journal beside it.** The row holds the current state. The journal holds every making, change and withdrawal with its amount, cause and time, which KPI-1, KPI-4 and the limit in AC-23 need. → [ADR 0002](./adr/0002-keep-pledge-rows-with-an-append-only-change-journal.md)
+3. **The pledged total is computed on every read.** Nothing stores it, so it cannot drift from the pledges, and no cache can make it stale. → [ADR 0003](./adr/0003-compute-pledged-total-on-read.md)
+4. **Funding checks every pledging condition itself.** It reads verification from Accounts, the owner, stage and ask from Projects, and the investor role from Participation. One place can then name every missing condition at once (AC-22). → [ADR 0004](./adr/0004-read-investor-role-through-participation.md)
+5. **Pledge changes run at serializable isolation.** PostgreSQL then stops a pledge made at the very moment its investor loses the right to pledge. → [ADR 0005](./adr/0005-run-pledge-transactions-at-serializable-isolation.md)
 
-Each tactical decision in later sections should be traceable to one of these strategic seeds. Tactical decisions that *contradict* a strategic choice are red flags — surface them in §11 Risks.
+Choices 1 and 5 depend on each other: serializable isolation closes the gap only because the withdrawal and the status change share one transaction.
 
 ## 5. Building block view
 
