@@ -9,40 +9,36 @@ ticket: "none (roadmap step 7)"
 target_surfaces: []
 ---
 
-# Software Architecture Document — <system / feature>
+# Software Architecture Document — investor-pledges
 
-<!-- Stages 04-05 → see sdlc/plugin/skills/architecture-design/SKILL.md -->
-<!-- 12 Arc42 sections. Empty sections — <!-- N/A: <one-line reason> -->. -->
-<!-- C4 Context (L1) lives inline in §3. C4 Container (L2) lives inline in §5. -->
-<!-- §6 Runtime view seeds the primary flow(s) here; complete-sequence-diagrams (stage 06) then -->
-<!--    fills §6 with every critical flow / §5 AC — no cap. -->
-<!-- Numbers in §10 come VERBATIM from PRD §6 NFR — no inventing, no rounding. -->
+> **Inputs:** [PRD](./PRD.md) · [CONTEXT](./CONTEXT.md) · the portal's [architecture tree](../../../../re_set_kb/arch/) (the arc42 document of the whole system, called "the tree" below).
+> This document covers one feature. Where it says nothing, the tree applies.
 
 ## 1. Introduction and goals
 
-<!-- 🎯 Навіщо: стабільна памʼять про «що + три головні якості + хто зацікавлений».     -->
-<!--           Через рік ніхто не згадає на словах, ЯКІ ТРИ ЯКОСТІ для системи критичні. -->
-<!-- 📋 Що писати: 1 абзац intent + 3 рядки топ-3 якості + таблиця stakeholders.        -->
-<!-- 📌 Приклад: «QG-1: швидкість редагування блоку p95 ≤500 мс»                         -->
+**Intent.** A verified investor states, changes and takes back one amount per project that they are ready to invest, and no money moves. A member judges the project by the pledged total set against the funding ask. The idea owner sees who pledged and how much. The pledged total counts only pledges of investors who are still verified and still in the project.
 
-**Intent.** <One paragraph from PRD §Goals — what we're building and for whom.>
+**Top-3 quality goals (full scenarios in §10):**
 
-**Top-3 quality goals (1-liners; full scenarios in §10):**
-
-1. <e.g. "Availability under partial failure of downstream module">
-2. <e.g. "Performance for EM dashboard under team-scale growth">
-3. <e.g. "Recoverability of checkpoints with <30 min RTO">
+1. **Confidentiality of amounts.** An individual amount reaches only the idea owner and the investor who made the pledge, and never a log.
+2. **Accuracy and freshness of the total.** The pledged total always equals the sum of the standing pledges, on the first page load after a change.
+3. **Latency.** Pledging and reading figures stay fast at the pilot's load.
 
 **Stakeholders.**
 
 | Role | Interest | Sign-off owner? |
 |---|---|---|
-| <e.g. IC> | <feature usage> | No |
-| <e.g. EM> | <dashboard reads> | No |
-| <e.g. Tech Lead> | <SAD approval> | Yes |
+| Verified investor, investor | states, changes and takes back a pledge; sees only their own | No |
+| Member | judges a project by its backing | No |
+| Idea owner | sees who pledged and how much | No |
+| Administrator | removes a verification and trusts that the pledges stop counting | No |
+| Visitor | learns that members can see funding figures | No |
+| Tech Lead | approves this document | Yes |
+| Security Lead | reviews the access boundary around individual pledges (PRD §6.1) | Yes |
 
-<!-- Decision overrides (¶4) — populated by the Step-7 critic resolution loop, empty otherwise.       -->
-<!-- Each: «Decision override: <headline> — rationale: <reason>» so downstream skills see the choice.  -->
+**Decision overrides:**
+
+- Decision override: the API block coordinates two modules when a verification is removed or an investor leaves, and opens the transaction for it — rationale: the author's choice on 2026-12-28 ([ADR 0001](./adr/0001-coordinate-pledge-withdrawal-in-the-api-block.md)). It is an exception to two rules of the tree: the API block decides nothing, and a transaction is opened in a module's application layer.
 
 ## 2. Constraints
 
