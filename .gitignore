@@ -27,3 +27,7 @@ test-results/
 # Personal Claude Code settings, never shared
 CLAUDE.local.md
 .claude/settings.local.json
+
+# SDLC plugin: per-developer settings and worktrees
+.claude/*.local.md
+.worktrees/
