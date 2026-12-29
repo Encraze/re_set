@@ -8,8 +8,8 @@
 |---|---|---|---|---|---|---|---|
 | T1 | [Promote the staged funding migrations into one Alembic revision](./t01-promote-funding-migrations.md) | migration | Igor Roid | S | — | — | todo |
 | T2 | [Add the serializable transaction helper and keep amounts out of logs](./t02-serializable-transactions-and-quiet-logs.md) | infra | Igor Roid | L | — | — | todo |
-| T3 | [Model the pledge with its amount, journal entries and rules](./t03-pledge-domain-model.md) | domain | Igor Roid | M | — | — | todo |
-| T4 | [Define pledging conditions, funding coverage and what Funding asks other modules](./t04-pledging-conditions-and-coverage.md) | domain | Igor Roid | M | — | — | todo |
+| T3 | [Model the pledge with its amount, journal entries and rules](./t03-pledge-domain-model.md) | domain | Igor Roid | M | — | — | review |
+| T4 | [Define pledging conditions, funding coverage and what Funding asks other modules](./t04-pledging-conditions-and-coverage.md) | domain | Igor Roid | M | — | — | review |
 | T5 | [Store and query pledges with their change journal](./t05-pledge-repository.md) | infra | Igor Roid | L | T1, T2, T3 | — | todo |
 | T6 | [Make a pledge](./t06-make-a-pledge.md) | app | Igor Roid | M | T4, T5 | — | todo |
 | T7 | [Change, take back and automatically withdraw pledges](./t07-change-and-withdraw-a-pledge.md) | app | Igor Roid | L | T4, T5 | — | todo |
