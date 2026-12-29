@@ -1,0 +1,864 @@
+# Derived by /sdlc:api-forge from data-model.md, sad.md §6 and PRD.md §4-5. Do not edit by hand:
+# change the source, then run /sdlc:api-forge investor-pledges --reconcile.
+# Conventions: .claude/rules/openapi.md. Origins and drift: api-sync-report.md.
+openapi: 3.1.0
+
+info:
+  title: Portal API, investor pledges
+  version: 0.1.0
+  description: |
+    Members see a project but cannot tell whether anyone is ready to back it with money. With this
+    API a verified investor states, changes and takes back one amount per project, a member reads
+    the pledged total against the funding ask, and the idea owner reads who pledged and how much.
+    A pledge is non-binding and moves no money.
+
+    The routes that remove a verification, end or change a project role, and change the funding ask
+    belong to other modules and are not in this document.
+
+servers:
+  - url: /
+    description: The portal's own origin, in every environment
+
+# Every operation needs a session unless it says otherwise.
+security:
+  - sessionCookie: []
+
+tags:
+  - name: funding
+    description: Pledges on a project and its funding figures
+
+paths:
+  /api/projects/{projectId}/funding:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: getProjectFunding
+      tags: [funding]
+      summary: Read a project's funding figures for the person asking
+      description: |
+        Needs no session. A visitor gets `visibility: visitor` and no figure, with status 200: a 401
+        would make the Web client send every visitor of a project page to sign in. A member gets the
+        figures, the conditions they miss for a new pledge, and their own latest pledge.
+      x-criteria: [AC-05, AC-06, AC-08, AC-09, AC-10, AC-11, AC-12, AC-14, AC-15, AC-16, AC-17, AC-18, AC-19, AC-21, AC-22]
+      security:
+        - {}
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The figures, or for a visitor the fact that members can see them.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectFunding"
+              examples:
+                investorWithPledge:
+                  summary: An investor with a standing pledge
+                  value:
+                    visibility: member
+                    pledgedTotal: "10000"
+                    fundingAsk: "40000"
+                    currency: EUR
+                    fundingCoverage: "25"
+                    lastChangedAt: "2027-03-01T10:15:00Z"
+                    missingConditions: []
+                    ownPledge:
+                      id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                      amount: "5000"
+                      currency: EUR
+                      version: 1
+                      lastChangedAt: "2027-03-01T10:15:00Z"
+                      withdrawnAt: null
+                      withdrawalCause: null
+                withdrawnAutomatically:
+                  summary: A member whose verification was removed
+                  value:
+                    visibility: member
+                    pledgedTotal: "0"
+                    fundingAsk: "40000"
+                    currency: EUR
+                    fundingCoverage: "0"
+                    lastChangedAt: "2027-03-05T09:00:00Z"
+                    missingConditions: [verification_missing]
+                    ownPledge:
+                      id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                      amount: "5000"
+                      currency: EUR
+                      version: 2
+                      lastChangedAt: "2027-03-05T09:00:00Z"
+                      withdrawnAt: "2027-03-05T09:00:00Z"
+                      withdrawalCause: verification_removed
+                neverPledged:
+                  summary: No pledge was ever made on the project
+                  value:
+                    visibility: member
+                    pledgedTotal: "0"
+                    fundingAsk: "40000"
+                    currency: EUR
+                    fundingCoverage: "0"
+                    lastChangedAt: null
+                    missingConditions: [verification_pending, investor_role_missing, funding_stage_missing]
+                    ownPledge: null
+                visitor:
+                  summary: Someone not signed in
+                  value:
+                    visibility: visitor
+        "403":
+          $ref: "#/components/responses/RegistrationIncomplete"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "422":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/projects/{projectId}/pledges:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listProjectPledges
+      tags: [funding]
+      summary: List the pledges on a project, for its idea owner
+      description: |
+        One row per investor, holding their latest pledge, standing or withdrawn. Rows are ordered by
+        when the pledge was made, newest first, then by id. The withdrawal cause is left out on
+        purpose: only the investor sees it.
+      x-criteria: [AC-13, AC-14]
+      parameters:
+        - $ref: "#/components/parameters/After"
+        - $ref: "#/components/parameters/Before"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of the list.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectPledgePage"
+              example:
+                items:
+                  - id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                    investorDisplayName: Test Investor One
+                    amount: "5000"
+                    currency: EUR
+                    lastChangedAt: "2027-03-01T10:15:00Z"
+                    withdrawnAt: null
+                  - id: 1b9e6a34-58c2-4d7b-8f21-6e0a9c4d7b52
+                    investorDisplayName: Test Investor Two
+                    amount: "3000"
+                    currency: EUR
+                    lastChangedAt: "2027-02-20T16:40:00Z"
+                    withdrawnAt: "2027-02-20T16:40:00Z"
+                hasNext: false
+                hasPrev: false
+                nextCursor: null
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/ListRefused"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "422":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
+
+    post:
+      operationId: makePledge
+      tags: [funding]
+      summary: Make a pledge on a project
+      description: |
+        The pledge takes the project's currency. A repeated request cannot make a second pledge: it
+        is answered with 409 `pledge-exists`, so no idempotency key is needed.
+      x-criteria: [AC-01, AC-02, AC-03, AC-05, AC-15, AC-16, AC-21, AC-22, AC-23]
+      parameters:
+        - $ref: "#/components/parameters/StateToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MakePledgeRequest"
+            example:
+              amount: "5000"
+      responses:
+        "201":
+          description: The pledge is recorded and standing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pledge"
+              example:
+                id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                amount: "5000"
+                currency: EUR
+                version: 1
+                lastChangedAt: "2027-03-01T10:15:00Z"
+                withdrawnAt: null
+                withdrawalCause: null
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/WriteRefused"
+        "404":
+          $ref: "#/components/responses/ProjectNotFound"
+        "409":
+          description: |
+            `pledge-conditions-missing`: the member misses at least one pledging condition, and all of
+            them are named. `pledge-exists`: the investor already has a standing pledge on the
+            project, given so that they can change it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/MakePledgeConflictProblem"
+              examples:
+                conditionsMissing:
+                  value:
+                    type: pledge-conditions-missing
+                    title: You cannot pledge on this project yet
+                    status: 409
+                    correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+                    missingConditions: [verification_missing, funding_stage_missing]
+                pledgeExists:
+                  value:
+                    type: pledge-exists
+                    title: You already have a pledge on this project
+                    status: 409
+                    correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+                    pledge:
+                      id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                      amount: "5000"
+                      currency: EUR
+                      version: 1
+                      lastChangedAt: "2027-03-01T10:15:00Z"
+                      withdrawnAt: null
+                      withdrawalCause: null
+        "422":
+          $ref: "#/components/responses/InvalidRequest"
+        "429":
+          $ref: "#/components/responses/TooManyPledgeChanges"
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
+        "503":
+          $ref: "#/components/responses/TryAgain"
+
+  /api/pledges/{pledgeId}:
+    parameters:
+      - $ref: "#/components/parameters/PledgeId"
+    patch:
+      operationId: changePledge
+      tags: [funding]
+      summary: Change the amount of one's own standing pledge
+      description: |
+        Works in every project stage. The same amount as before is answered with 200 and the pledge
+        as it was: its version and date do not move, and it does not count toward the rate limit.
+      x-criteria: [AC-02, AC-06, AC-07, AC-14, AC-21, AC-23, AC-24]
+      parameters:
+        - $ref: "#/components/parameters/StateToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePledgeRequest"
+            example:
+              amount: "8000"
+              version: 1
+      responses:
+        "200":
+          description: The pledge after the change, or untouched when the amount is the same.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pledge"
+              example:
+                id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                amount: "8000"
+                currency: EUR
+                version: 2
+                lastChangedAt: "2027-03-02T08:30:00Z"
+                withdrawnAt: null
+                withdrawalCause: null
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/PledgeWriteRefused"
+        "404":
+          $ref: "#/components/responses/PledgeNotFound"
+        "409":
+          $ref: "#/components/responses/PledgeChanged"
+        "422":
+          $ref: "#/components/responses/InvalidRequest"
+        "429":
+          $ref: "#/components/responses/TooManyPledgeChanges"
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
+        "503":
+          $ref: "#/components/responses/TryAgain"
+
+  /api/pledges/{pledgeId}/withdrawal:
+    parameters:
+      - $ref: "#/components/parameters/PledgeId"
+    post:
+      operationId: withdrawPledge
+      tags: [funding]
+      summary: Take back one's own standing pledge
+      description: |
+        Works in every project stage, asks for no reason and is never refused for too many changes.
+        The pledge is kept and marked withdrawn, which is why this is not a DELETE.
+      x-criteria: [AC-07, AC-08, AC-14, AC-21, AC-23]
+      parameters:
+        - $ref: "#/components/parameters/StateToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawPledgeRequest"
+            example:
+              version: 2
+      responses:
+        "200":
+          description: The pledge, now withdrawn.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pledge"
+              example:
+                id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+                amount: "8000"
+                currency: EUR
+                version: 3
+                lastChangedAt: "2027-03-03T12:00:00Z"
+                withdrawnAt: "2027-03-03T12:00:00Z"
+                withdrawalCause: taken_back
+        "401":
+          $ref: "#/components/responses/SignedOut"
+        "403":
+          $ref: "#/components/responses/PledgeWriteRefused"
+        "404":
+          $ref: "#/components/responses/PledgeNotFound"
+        "409":
+          $ref: "#/components/responses/PledgeChanged"
+        "422":
+          $ref: "#/components/responses/InvalidRequest"
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
+        "503":
+          $ref: "#/components/responses/TryAgain"
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-portal-session
+      description: The portal session. The Web client never holds a token of the identity provider.
+
+  headers:
+    NoStore:
+      description: The browser must not store the answer.
+      required: true
+      schema:
+        type: string
+        const: no-store
+
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PledgeId:
+      name: pledgeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StateToken:
+      name: X-State-Token
+      in: header
+      required: true
+      description: The session's state-change token, read from `GET /api/session`.
+      schema:
+        type: string
+    After:
+      name: after
+      in: query
+      description: Id of the last row seen; the page starts after it. Not together with `before`.
+      schema:
+        type: string
+        format: uuid
+    Before:
+      name: before
+      in: query
+      description: Id of the first row seen; the page ends before it. Not together with `after`.
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 100
+
+  responses:
+    SignedOut:
+      description: "`signed-out`: no live session."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: signed-out
+            title: Sign in to continue
+            status: 401
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    RegistrationIncomplete:
+      description: "`registration-incomplete`: the member has not set a display name yet."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: registration-incomplete
+            title: Choose a display name first
+            status: 403
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    WriteRefused:
+      description: |
+        `state-token-invalid`: the state-change token is missing or wrong, or the origin is foreign.
+        `registration-incomplete`: the member has not set a display name yet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: state-token-invalid
+            title: The request could not be accepted
+            status: 403
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    PledgeWriteRefused:
+      description: |
+        `not-pledge-investor`: the pledge belongs to another investor; logged as a security event.
+        `state-token-invalid` and `registration-incomplete` as on every write.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: not-pledge-investor
+            title: Only its investor can change or withdraw a pledge
+            status: 403
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    ListRefused:
+      description: |
+        `not-idea-owner`: the member does not own the project; logged as a security event.
+        `registration-incomplete`: the member has not set a display name yet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: not-idea-owner
+            title: Only the idea owner sees individual pledges
+            status: 403
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    ProjectNotFound:
+      description: "`project-not-found`: no such project, or the person may not see it."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: project-not-found
+            title: This project does not exist
+            status: 404
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    PledgeNotFound:
+      description: "`pledge-not-found`: no such pledge."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: pledge-not-found
+            title: This pledge does not exist
+            status: 404
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    PledgeChanged:
+      description: |
+        `pledge-changed`: the pledge was changed or withdrawn since the investor saw it. The answer
+        holds the pledge as it is now. Nothing was changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/PledgeChangedProblem"
+          example:
+            type: pledge-changed
+            title: Your pledge has changed since you opened this page
+            status: 409
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+            pledge:
+              id: 7d0f4c1e-2b7a-4f0e-9a55-3c1d8e6b2f10
+              amount: "8000"
+              currency: EUR
+              version: 3
+              lastChangedAt: "2027-03-03T12:00:00Z"
+              withdrawnAt: "2027-03-03T12:00:00Z"
+              withdrawalCause: taken_back
+    InvalidRequest:
+      description: |
+        `invalid-request`: a value has the wrong shape. The answer names each field and never repeats
+        the value that was sent.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/InvalidRequestProblem"
+          example:
+            type: invalid-request
+            title: Check the values you entered
+            status: 422
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+            errors:
+              - field: amount
+                message: The amount must be a whole number of at least 1 in the project's currency
+    TooManyPledgeChanges:
+      description: |
+        `too-many-pledge-changes`: the investor made or changed pledges 10 times within the last
+        minute, across all projects. Nothing was changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: too-many-pledge-changes
+            title: Too many changes, wait a minute and try again
+            status: 429
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    UnexpectedError:
+      description: "`unexpected-error`: answered generically, revealing nothing of the inside."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: unexpected-error
+            title: Something went wrong
+            status: 500
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+    TryAgain:
+      description: |
+        `try-again`: the transaction met a conflict three times in a row. Nothing was changed, and the
+        person can repeat the action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: try-again
+            title: Nothing was saved, please try again
+            status: 503
+            correlationId: 5f0c2a9e-0d4b-4c55-9b1e-7a3f6d2c8e41
+
+  schemas:
+    Amount:
+      type: string
+      pattern: "^[1-9][0-9]{0,14}$"
+      description: |
+        A whole number from 1 to 999999999999999, as a string of digits, because JavaScript loses
+        precision on very large numbers.
+    Currency:
+      type: string
+      enum: [USD, EUR]
+    PledgeVersion:
+      type: integer
+      format: int32
+      minimum: 1
+      description: 1 when the pledge is made, plus 1 on every change or withdrawal.
+    WithdrawalCause:
+      type: string
+      enum: [taken_back, left_project, role_changed, verification_removed]
+    PledgingCondition:
+      type: string
+      enum: [verification_missing, verification_pending, investor_role_missing, funding_stage_missing]
+      description: |
+        `verification_missing`: an administrator must approve the member's investor verification.
+        `verification_pending`: they asked for it and approval is pending.
+        `investor_role_missing`: they must join the project as an investor.
+        `funding_stage_missing`: the project is not in the funding stage.
+
+    Pledge:
+      type: object
+      description: A pledge as its own investor sees it. Standing while `withdrawnAt` is null.
+      required: [id, amount, currency, version, lastChangedAt, withdrawnAt, withdrawalCause]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          $ref: "#/components/schemas/Amount"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        version:
+          $ref: "#/components/schemas/PledgeVersion"
+        lastChangedAt:
+          type: string
+          format: date-time
+        withdrawnAt:
+          type: [string, "null"]
+          format: date-time
+        withdrawalCause:
+          description: Null exactly when `withdrawnAt` is null.
+          oneOf:
+            - $ref: "#/components/schemas/WithdrawalCause"
+            - type: "null"
+
+    MakePledgeRequest:
+      type: object
+      required: [amount]
+      additionalProperties: false
+      properties:
+        amount:
+          $ref: "#/components/schemas/Amount"
+
+    ChangePledgeRequest:
+      type: object
+      required: [amount, version]
+      additionalProperties: false
+      properties:
+        amount:
+          $ref: "#/components/schemas/Amount"
+        version:
+          description: The version the investor saw.
+          $ref: "#/components/schemas/PledgeVersion"
+
+    WithdrawPledgeRequest:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          description: The version the investor saw.
+          $ref: "#/components/schemas/PledgeVersion"
+
+    ProjectFunding:
+      description: What the person asking may see of a project's funding.
+      oneOf:
+        - $ref: "#/components/schemas/FundingForMember"
+        - $ref: "#/components/schemas/FundingForVisitor"
+      discriminator:
+        propertyName: visibility
+        mapping:
+          member: "#/components/schemas/FundingForMember"
+          visitor: "#/components/schemas/FundingForVisitor"
+
+    FundingForVisitor:
+      type: object
+      description: No figure at all. The page says that members can see them after signing in.
+      required: [visibility]
+      additionalProperties: false
+      properties:
+        visibility:
+          type: string
+          const: visitor
+
+    FundingForMember:
+      type: object
+      required:
+        - visibility
+        - pledgedTotal
+        - fundingAsk
+        - currency
+        - fundingCoverage
+        - lastChangedAt
+        - missingConditions
+        - ownPledge
+      additionalProperties: false
+      properties:
+        visibility:
+          type: string
+          const: member
+        pledgedTotal:
+          type: string
+          pattern: "^(0|[1-9][0-9]*)$"
+          description: Exact sum of the standing pledges, as a string of digits.
+        fundingAsk:
+          type: string
+          pattern: "^[1-9][0-9]*$"
+          description: The funding ask as it is now, as a string of digits. Always above zero.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        fundingCoverage:
+          type: string
+          pattern: "^(<0\\.1|(0|[1-9][0-9]*)(\\.[1-9])?)$"
+          description: |
+            The pledged total as a percentage of the funding ask, without the percent sign, rounded
+            down to one decimal place; a zero decimal is left out. Above 0 but below 0.1 it is `<0.1`.
+            It can exceed 100. The client shows it as it is.
+        lastChangedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the pledged total last changed. Null when no pledge was ever made.
+        missingConditions:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/PledgingCondition"
+          description: |
+            Every condition the member misses for a new pledge, empty when they meet all of them. It
+            says nothing about a standing pledge, which can be changed or withdrawn regardless.
+        ownPledge:
+          description: The member's own latest pledge on the project, standing or withdrawn.
+          oneOf:
+            - $ref: "#/components/schemas/Pledge"
+            - type: "null"
+
+    ProjectPledge:
+      type: object
+      description: An investor's latest pledge as the idea owner sees it, without the withdrawal cause.
+      required: [id, investorDisplayName, amount, currency, lastChangedAt, withdrawnAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        investorDisplayName:
+          type: string
+        amount:
+          description: For a withdrawn pledge, its last amount.
+          $ref: "#/components/schemas/Amount"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        lastChangedAt:
+          type: string
+          format: date-time
+        withdrawnAt:
+          type: [string, "null"]
+          format: date-time
+          description: Null while the pledge is standing.
+
+    ProjectPledgePage:
+      type: object
+      required: [items, hasNext, hasPrev, nextCursor]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectPledge"
+        hasNext:
+          type: boolean
+        hasPrev:
+          type: boolean
+        nextCursor:
+          type: [string, "null"]
+          format: uuid
+          description: The value for `after` on the next page, or null on the last one.
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details, the same shape as in the sign-in contract.
+      required: [type, title, status, correlationId]
+      properties:
+        type:
+          type: string
+          description: A stable name for the problem, which the Web client branches on.
+        title:
+          type: string
+        status:
+          type: integer
+        correlationId:
+          type: string
+
+    InvalidRequestProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [type, errors]
+          properties:
+            type:
+              type: string
+              const: invalid-request
+            errors:
+              type: array
+              minItems: 1
+              items:
+                $ref: "#/components/schemas/FieldError"
+      unevaluatedProperties: false
+
+    FieldError:
+      type: object
+      description: Names the field. Never holds the value that was sent.
+      required: [field, message]
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    MakePledgeConflictProblem:
+      oneOf:
+        - $ref: "#/components/schemas/PledgeConditionsMissingProblem"
+        - $ref: "#/components/schemas/PledgeExistsProblem"
+      discriminator:
+        propertyName: type
+        mapping:
+          pledge-conditions-missing: "#/components/schemas/PledgeConditionsMissingProblem"
+          pledge-exists: "#/components/schemas/PledgeExistsProblem"
+
+    PledgeConditionsMissingProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [type, missingConditions]
+          properties:
+            type:
+              type: string
+              const: pledge-conditions-missing
+            missingConditions:
+              type: array
+              minItems: 1
+              uniqueItems: true
+              items:
+                $ref: "#/components/schemas/PledgingCondition"
+      unevaluatedProperties: false
+
+    PledgeExistsProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [type, pledge]
+          properties:
+            type:
+              type: string
+              const: pledge-exists
+            pledge:
+              $ref: "#/components/schemas/Pledge"
+      unevaluatedProperties: false
+
+    PledgeChangedProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [type, pledge]
+          properties:
+            type:
+              type: string
+              const: pledge-changed
+            pledge:
+              $ref: "#/components/schemas/Pledge"
+      unevaluatedProperties: false
