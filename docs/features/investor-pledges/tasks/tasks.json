@@ -1,0 +1,482 @@
+{
+  "slug": "investor-pledges",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Promote the staged funding migrations into one Alembic revision",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-03"
+      ],
+      "dod": "One Alembic revision runs both staged up files, and upgrade head, downgrade -1 and upgrade head again succeed on PostgreSQL 17.6.",
+      "files_hint": [
+        "docs/features/investor-pledges/migrations/20261229120000_create_pledges.up.sql",
+        "docs/features/investor-pledges/migrations/20261229120000_create_pledges.down.sql",
+        "docs/features/investor-pledges/migrations/20261229120001_create_pledge_changes.up.sql",
+        "docs/features/investor-pledges/migrations/20261229120001_create_pledge_changes.down.sql"
+      ],
+      "external": []
+    },
+    {
+      "id": "T2",
+      "title": "Add the serializable transaction helper and keep amounts out of logs",
+      "layer": "infra",
+      "deps": [],
+      "acs": [],
+      "dod": "A forced conflict is retried up to three tries in all and then raises a typed error, and a forced database error leaves no statement parameter in the application or PostgreSQL log.",
+      "files_hint": [
+        "src/portal/db.py",
+        "compose.yaml",
+        "tests/unit/test_db.py",
+        "tests/integration/conftest.py",
+        "tests/integration/test_db.py",
+        ".github/workflows/ci.yml"
+      ],
+      "external": []
+    },
+    {
+      "id": "T3",
+      "title": "Model the pledge with its amount, journal entries and rules",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-02",
+        "AC-07",
+        "AC-23",
+        "AC-24"
+      ],
+      "dod": "Unit tests prove the rules for amount, version, unchanged amount, withdrawal and the limit of 10, without a database.",
+      "files_hint": [
+        "src/portal/funding/domain/pledge.py",
+        "src/portal/funding/domain/errors.py",
+        "tests/factories/pledges.py",
+        "tests/unit/funding/test_pledge.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T4",
+      "title": "Define pledging conditions, funding coverage and what Funding asks other modules",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-15",
+        "AC-16",
+        "AC-21",
+        "AC-22"
+      ],
+      "dod": "Unit tests prove that every missing condition is named at once and that coverage rounds as AC-10 says, using fakes of the other modules.",
+      "files_hint": [
+        "src/portal/funding/domain/conditions.py",
+        "src/portal/funding/domain/coverage.py",
+        "src/portal/funding/domain/readers.py",
+        "tests/factories/readers.py",
+        "tests/unit/funding/test_conditions.py",
+        "tests/unit/funding/test_coverage.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T5",
+      "title": "Store and query pledges with their change journal",
+      "layer": "infra",
+      "deps": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-07",
+        "AC-13",
+        "AC-23"
+      ],
+      "dod": "Integration tests on PostgreSQL prove that a pledge and its journal entry are written together, that the version is checked, and that each query returns what its flow needs.",
+      "files_hint": [
+        "src/portal/funding/infrastructure",
+        "src/portal/funding/application/__init__.py",
+        "tests/integration/funding/test_repository.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T6",
+      "title": "Make a pledge",
+      "layer": "app",
+      "deps": [
+        "T4",
+        "T5"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-05",
+        "AC-15",
+        "AC-16",
+        "AC-21",
+        "AC-22",
+        "AC-23"
+      ],
+      "dod": "Tests for every branch of SAD flow 1 pass with the other modules faked, and a refused pledge writes nothing.",
+      "files_hint": [
+        "src/portal/funding/application/make_pledge.py",
+        "tests/unit/funding/test_make_pledge.py",
+        "tests/integration/funding/test_make_pledge.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T7",
+      "title": "Change, take back and automatically withdraw pledges",
+      "layer": "app",
+      "deps": [
+        "T4",
+        "T5"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-14",
+        "AC-17",
+        "AC-21",
+        "AC-23",
+        "AC-24"
+      ],
+      "dod": "Tests for every branch of SAD flows 4 and 5 pass, and automatic withdrawal works inside a transaction the caller opened.",
+      "files_hint": [
+        "src/portal/funding/application/change_pledge.py",
+        "src/portal/funding/application/withdraw_pledges.py",
+        "tests/unit/funding/test_change_pledge.py",
+        "tests/unit/funding/test_withdraw_pledges.py",
+        "tests/integration/funding/test_change_and_withdraw.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T8",
+      "title": "Read the funding figures and the idea owner's list",
+      "layer": "app",
+      "deps": [
+        "T4",
+        "T5"
+      ],
+      "acs": [
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-14",
+        "AC-15",
+        "AC-16",
+        "AC-18",
+        "AC-21",
+        "AC-22"
+      ],
+      "dod": "Tests prove that a visitor, a member, an investor and the idea owner each get exactly what the PRD allows them.",
+      "files_hint": [
+        "src/portal/funding/application/read_funding.py",
+        "tests/unit/funding/test_read_funding.py",
+        "tests/integration/funding/test_read_funding.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T9",
+      "title": "Write the daily check of totals and standing pledges",
+      "layer": "app",
+      "deps": [
+        "T4",
+        "T5"
+      ],
+      "acs": [],
+      "dod": "The check returns nothing on sound data, and finds a planted total mismatch and a pledge whose investor lost verification or role, without printing an amount.",
+      "files_hint": [
+        "src/portal/funding/application/daily_check.py",
+        "tests/unit/funding/test_daily_check.py",
+        "tests/integration/funding/test_daily_check.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T10",
+      "title": "Connect Funding to Accounts, Projects and Participation",
+      "layer": "wiring",
+      "deps": [
+        "T6",
+        "T7",
+        "T8",
+        "T9"
+      ],
+      "acs": [
+        "AC-12",
+        "AC-15",
+        "AC-16",
+        "AC-19",
+        "AC-21"
+      ],
+      "dod": "Integration tests run the use cases of T6 to T9 against the real Accounts, Projects and Participation, with every read inside the caller's transaction.",
+      "files_hint": [
+        "src/portal/funding/__init__.py",
+        "src/portal/funding/infrastructure/adapters.py",
+        "src/portal/funding/daily_check.py",
+        "src/portal/funding/README.md",
+        "tests/integration/funding/test_adapters.py"
+      ],
+      "external": [
+        "roadmap step 3",
+        "roadmap step 4",
+        "roadmap step 5",
+        "roadmap step 6"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "Add the routes that read figures and the list",
+      "layer": "ports",
+      "deps": [
+        "T10"
+      ],
+      "acs": [
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-14",
+        "AC-18"
+      ],
+      "dod": "Both GET routes return every status the contract lists for them, and their answers match its schemas.",
+      "files_hint": [
+        "src/portal/api/funding_routes.py",
+        "src/portal/api/funding_models.py",
+        "src/portal/api",
+        "src/portal/main.py",
+        "tests/unit/api/test_funding_read_routes.py"
+      ],
+      "external": [
+        "roadmap step 2"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Add the routes that make, change and withdraw a pledge",
+      "layer": "ports",
+      "deps": [
+        "T11"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-14",
+        "AC-21",
+        "AC-22",
+        "AC-23",
+        "AC-24"
+      ],
+      "dod": "The three write routes return every status the contract lists for them, and no error answer or log line repeats a submitted amount.",
+      "files_hint": [
+        "src/portal/api/funding_routes.py",
+        "src/portal/api/funding_models.py",
+        "src/portal/api",
+        "tests/unit/api/test_funding_write_routes.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T13",
+      "title": "Withdraw pledges when a verification is removed or an investor leaves",
+      "layer": "ports",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-17"
+      ],
+      "dod": "Integration tests prove that the pledges are withdrawn together with the verification or role, and that a failure in either step changes nothing.",
+      "files_hint": [
+        "src/portal/api",
+        "tests/integration/funding/test_coordinated_withdrawal.py"
+      ],
+      "external": [
+        "roadmap step 4",
+        "roadmap step 6"
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "Show the funding figures on the project page",
+      "layer": "ui",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-15",
+        "AC-16",
+        "AC-18",
+        "AC-21",
+        "AC-22"
+      ],
+      "dod": "Component tests pass for visitor, member, no pledges, missing conditions and a failed request, and the panel shows on the project page.",
+      "files_hint": [
+        "web/src/api",
+        "web/src/components/FundingPanel.vue",
+        "web/src/components/FundingPanel.spec.ts",
+        "web/src/views"
+      ],
+      "external": [
+        "roadmap step 3"
+      ]
+    },
+    {
+      "id": "T15",
+      "title": "Let an investor make, change and take back a pledge",
+      "layer": "ui",
+      "deps": [
+        "T14"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-17",
+        "AC-21",
+        "AC-22",
+        "AC-23",
+        "AC-24"
+      ],
+      "dod": "Component tests pass for making, changing and taking back a pledge, and for every problem the API can answer.",
+      "files_hint": [
+        "web/src/components/PledgeForm.vue",
+        "web/src/components/PledgeForm.spec.ts",
+        "web/src/components/FundingPanel.vue"
+      ],
+      "external": []
+    },
+    {
+      "id": "T16",
+      "title": "Show the idea owner the list of pledges",
+      "layer": "ui",
+      "deps": [
+        "T14"
+      ],
+      "acs": [
+        "AC-13",
+        "AC-14"
+      ],
+      "dod": "Component tests pass for standing and withdrawn rows, further pages, an empty list and a refusal, and only the idea owner is offered the list.",
+      "files_hint": [
+        "web/src/components/PledgeList.vue",
+        "web/src/components/PledgeList.spec.ts",
+        "web/src/views"
+      ],
+      "external": []
+    },
+    {
+      "id": "T17",
+      "title": "Prove that pledges cannot outlive a verification and amounts stay out of logs",
+      "layer": "tests",
+      "deps": [
+        "T13"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-09",
+        "AC-17"
+      ],
+      "dod": "Repeated simultaneous runs leave no standing pledge for an unverified or departed investor, and a search of every container's log finds no pledged amount.",
+      "files_hint": [
+        "tests/integration/funding/test_concurrency.py",
+        "tests/integration/test_log_confidentiality.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T18",
+      "title": "Test pledging in the browser",
+      "layer": "tests",
+      "deps": [
+        "T15"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-15",
+        "AC-16",
+        "AC-21",
+        "AC-22",
+        "AC-23",
+        "AC-24"
+      ],
+      "dod": "Each of the 13 criteria has at least one functional test that passes in Chromium against the whole stack.",
+      "files_hint": [
+        "tests/functional/conftest.py",
+        "tests/functional/test_pledging.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T19",
+      "title": "Test visibility and automatic withdrawal in the browser",
+      "layer": "tests",
+      "deps": [
+        "T13",
+        "T16",
+        "T18"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-12",
+        "AC-13",
+        "AC-14",
+        "AC-17",
+        "AC-18",
+        "AC-19"
+      ],
+      "dod": "Each of the 9 criteria has at least one functional test that passes in Chromium against the whole stack.",
+      "files_hint": [
+        "tests/functional/conftest.py",
+        "tests/functional/test_funding_visibility.py"
+      ],
+      "external": []
+    },
+    {
+      "id": "T20",
+      "title": "Measure latency and throughput under load",
+      "layer": "tests",
+      "deps": [
+        "T12"
+      ],
+      "acs": [],
+      "dod": "At 10 or more requests per second with 90% reads, p95 is at most 500 ms for pledge changes and 300 ms for figures and the list, read from the request log.",
+      "files_hint": [
+        "scripts/load"
+      ],
+      "external": []
+    }
+  ]
+}
