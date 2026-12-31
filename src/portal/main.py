@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from portal.api import session_routes
+from portal.api import members, session_routes
 from portal.api.problems import install_problem_responses
 from portal.api.request_filter import RequestFilter
 from portal.api.routes import router
@@ -32,5 +32,6 @@ app = FastAPI(
 app.state.sessions = SessionStore()
 app.include_router(router)
 app.include_router(session_routes.router)
+app.include_router(members.router)
 app.add_middleware(RequestFilter)
 install_problem_responses(app)
