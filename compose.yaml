@@ -34,6 +34,7 @@ services:
     environment:
       PORTAL_DATABASE_HOST: db
       PORTAL_DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      PORTAL_PUBLIC_URL: ${PORTAL_PUBLIC_URL:-http://localhost}
     secrets:
       - db_password
     depends_on:

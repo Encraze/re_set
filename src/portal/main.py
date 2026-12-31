@@ -5,14 +5,20 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from portal.api import session_routes
+from portal.api.problems import install_problem_responses
+from portal.api.request_filter import RequestFilter
 from portal.api.routes import router
+from portal.api.sessions import SessionStore
 from portal.config import Settings
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Fail the boot when a setting or a secret is missing."""
-    Settings.from_env().database_url()
+    settings = Settings.from_env()
+    settings.database_url()
+    app.state.public_origin = settings.public_origin()
     yield
 
 
@@ -23,4 +29,8 @@ app = FastAPI(
     docs_url="/api/docs",
     redoc_url=None,
 )
+app.state.sessions = SessionStore()
 app.include_router(router)
+app.include_router(session_routes.router)
+app.add_middleware(RequestFilter)
+install_problem_responses(app)

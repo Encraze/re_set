@@ -7,6 +7,9 @@ holds it, and reading a missing or empty secret file fails the boot.
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
+
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 class ConfigError(RuntimeError):
@@ -25,13 +28,14 @@ def _read_secret(path: Path) -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    """Where the application finds its database, and the file holding its password."""
+    """Where the portal is reached, where its database is, and the file holding its password."""
 
     database_host: str
     database_port: int
     database_name: str
     database_user: str
     database_password_file: Path
+    public_url: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -47,7 +51,23 @@ class Settings:
             database_password_file=Path(
                 os.environ.get("PORTAL_DATABASE_PASSWORD_FILE", ".secrets/db_password")
             ),
+            public_url=os.environ.get("PORTAL_PUBLIC_URL", "http://localhost"),
         )
+
+    def public_origin(self) -> str:
+        """Return the origin of the portal's public URL, written as a browser sends it."""
+        try:
+            url = urlsplit(self.public_url)
+            host, port = url.hostname, url.port
+        except ValueError as exc:
+            raise ConfigError("PORTAL_PUBLIC_URL is not a URL") from exc
+        if url.scheme not in DEFAULT_PORTS or not host:
+            raise ConfigError("PORTAL_PUBLIC_URL is not an http or https URL")
+        if ":" in host:
+            host = f"[{host}]"
+        if port is None or port == DEFAULT_PORTS[url.scheme]:
+            return f"{url.scheme}://{host}"
+        return f"{url.scheme}://{host}:{port}"
 
     def database_url(self) -> str:
         """Build the SQLAlchemy URL of the portal's database, reading the password from its file."""

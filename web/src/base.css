@@ -1,0 +1,29 @@
+/* The colours, fonts and page defaults every screen shares, from the prototype in the AI context
+   repo: ui/0001-members-sign-up-sign-in-and-set-the-name-other-members-see. */
+:root {
+  --paper: #edf0f3;
+  --surface: #ffffff;
+  --ink: #18212e;
+  --line: #c9d0d9;
+  --pine: #23614f;
+  --focus: #2f64d6;
+  --font:
+    "Segoe UI Variable Text", "Segoe UI", "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Avenir Next", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 var(--font);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
